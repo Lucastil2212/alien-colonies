@@ -1,0 +1,19 @@
+# Godot
+.import/
+.export/**
+mono/**
+**/.godot/**
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors/IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Python/Node leftovers (just in case)
+node_modules/
+*.pyc
+__pycache__/

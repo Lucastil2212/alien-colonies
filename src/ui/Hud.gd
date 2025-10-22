@@ -1,0 +1,68 @@
+extends CanvasLayer
+
+@onready var honey_label: Label = $Margin/VBox/Honey
+@onready var brood_label: Label = $Margin/VBox/Brood
+@onready var time_label: Label = $Margin/VBox/Time
+@onready var heatmap_label: Label = $Margin/VBox/Heatmap
+@onready var seed_edit: LineEdit = $Margin/VBox/SeedHBox/SeedEdit
+@onready var new_seed_btn: Button = $Margin/VBox/SeedHBox/NewSeed
+@onready var restart_seed_btn: Button = $Margin/VBox/SeedHBox/RestartSeed
+
+var elapsed: float = 0.0
+var heatmap_mode: int = 0
+var end_label: Label = null
+var _pending_seed: int = -1
+
+func _ready() -> void:
+	set_process(true)
+	end_label = Label.new()
+	end_label.text = ""
+	end_label.visible = false
+	end_label.scale = Vector2(1.5, 1.5)
+	add_child(end_label)
+	end_label.position = Vector2(400, 200)
+	new_seed_btn.pressed.connect(_on_new_seed)
+	restart_seed_btn.pressed.connect(_on_restart_seed)
+	if _pending_seed != -1 and seed_edit:
+		seed_edit.text = str(_pending_seed)
+		_pending_seed = -1
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	time_label.text = "Time: %.1fs" % elapsed
+
+func set_resources(honey: float, brood: float) -> void:
+	honey_label.text = "Honey: %.0f" % honey
+	brood_label.text = "Brood: %.0f" % brood
+
+func set_heatmap_mode(m: int) -> void:
+	heatmap_mode = m
+	match m:
+		0:
+			heatmap_label.text = "Heatmap: Biome"
+		1:
+			heatmap_label.text = "Heatmap: Waggle"
+		2:
+			heatmap_label.text = "Heatmap: Moisture"
+		3:
+			heatmap_label.text = "Heatmap: Spore"
+
+func show_end(msg: String) -> void:
+	end_label.text = msg
+	end_label.visible = true
+
+signal new_seed_requested(seed: int)
+signal restart_seed_requested()
+
+func _on_new_seed() -> void:
+	var s := int(seed_edit.text)
+	emit_signal("new_seed_requested", s)
+
+func _on_restart_seed() -> void:
+	emit_signal("restart_seed_requested")
+
+func set_seed_value(s: int) -> void:
+	if seed_edit:
+		seed_edit.text = str(s)
+	else:
+		_pending_seed = s

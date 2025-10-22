@@ -1,0 +1,223 @@
+extends Node2D
+
+@export var world_seed: int = 12345
+
+var map_data
+@onready var hex_map: Node2D = $HexMap
+@onready var flower_root: Node2D = $FlowerFields
+@onready var resource_system: Node = $ResourceSystem
+@onready var apis: Node2D = $ApisFaction
+@onready var vector_field: Node = null
+@onready var build_system: Node = $BuildSystem
+@onready var comb_root: Node2D = $CombRoot
+@onready var mycelium: Node = null
+
+var heatmap_mode: int = 0
+var world_elapsed: float = 0.0
+@export var survive_minutes: float = 10.0
+@export var defeat_delay_s: float = 6.0
+var defeat_timer: float = -1.0
+var spore_accumulator: float = 0.0
+var vector_accumulator: float = 0.0
+var last_upkeep_time: float = 0.0
+var build_mode: String = "none"
+var build_history: Array[Vector2i] = []
+
+func _ready() -> void:
+	_generate()
+	_update_hexmap_visuals()
+	_spawn_apis()
+	_ensure_vector_field()
+	set_process(true)
+	_setup_build()
+	_ensure_mycelium()
+	# Hook HUD seed controls if present
+	var hud: Node = get_node("../HUD")
+	if hud:
+		hud.call("set_seed_value", world_seed)
+		hud.connect("new_seed_requested", Callable(self, "_on_new_seed"))
+		hud.connect("restart_seed_requested", Callable(self, "_on_restart_seed"))
+
+func _generate() -> void:
+	var columns: int = int(hex_map.get("columns"))
+	var rows: int = int(hex_map.get("rows"))
+	var size: float = float(hex_map.get("hex_size"))
+	var mapgen_script: Resource = load("res://src/world/MapGen.gd")
+	map_data = mapgen_script.call("generate", world_seed, columns, rows, size)
+
+func _update_hexmap_visuals() -> void:
+	if not hex_map:
+		return
+	if not map_data:
+		return
+	# Extend HexMap drawing by setting colors via exported arrays on the node itself
+	hex_map.set("__biome_data__", map_data.biome)
+	hex_map.set("__anchors__", map_data.anchors)
+	hex_map.call_deferred("queue_redraw")
+
+	# Position flower fields at anchor hexes
+	for child in flower_root.get_children():
+		child.queue_free()
+	for h in map_data.anchors:
+		var f: Node2D = Node2D.new()
+		f.set_script(load("res://src/world/FlowerField.gd"))
+		f.position = hex_map.call("hex_to_world", h)
+		flower_root.add_child(f)
+
+func _clear_world_nodes() -> void:
+	for child in flower_root.get_children():
+		child.queue_free()
+	for child in comb_root.get_children():
+		child.queue_free()
+	for child in apis.get_children():
+		child.queue_free()
+	if vector_field:
+		vector_field.call("clear_all")
+
+func _ensure_vector_field() -> void:
+	if not vector_field:
+		vector_field = Node.new()
+		vector_field.set_script(load("res://src/world/VectorField.gd"))
+		add_child(vector_field)
+
+func _process(_delta: float) -> void:
+	world_elapsed += _delta
+	# Throttle vector field decay to ~5 Hz
+	vector_accumulator += _delta
+	if vector_field and vector_accumulator >= 0.2:
+		vector_accumulator = 0.0
+		vector_field.call("decay_step")
+		# Waggle upkeep exactly once per second
+		if world_elapsed - last_upkeep_time >= 1.0:
+			last_upkeep_time = world_elapsed
+			var upkeep: float = float(vector_field.get("upkeep_honey_per_min")) / 60.0
+			if resource_system.call("spend_honey", upkeep):
+				vector_field.call("refresh_from_upkeep")
+	# Throttle spore field updates to ~5 Hz
+	spore_accumulator += _delta
+	if spore_accumulator >= 0.2:
+		spore_accumulator = 0.0
+		_update_spore_field()
+	_check_win_lose()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("place_route"):
+		hex_map.call("start_route")
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		# Finish route and imprint into vector field
+		var routes: Array = hex_map.call("get_and_clear_routes")
+		for r in routes:
+			var a: Vector2i = r["a"]
+			var b: Vector2i = r["b"]
+			vector_field.call("imprint_segment", a, b, 1, 0.5)
+	elif event.is_action_pressed("toggle_heatmap"):
+		heatmap_mode = (heatmap_mode + 1) % 4
+		hex_map.set("heatmap_mode", heatmap_mode)
+		var hud: Node = get_node("../HUD")
+		if hud:
+			hud.call("set_heatmap_mode", heatmap_mode)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.is_key_pressed(Key.KEY_B):
+		# Quick build: hold B and left-click to place comb
+		var h: Vector2i = hex_map.call("_hex_at", get_global_mouse_position())
+		if hex_map.call("_in_bounds", h):
+			if build_system.call("place_comb", h):
+				build_history.append(h)
+
+func _spawn_apis() -> void:
+	if not apis:
+		return
+	var home_hex: Vector2i = Vector2i(0, 0)
+	if map_data.anchors.size() > 0:
+		home_hex = map_data.anchors[0]
+	var home_pos: Vector2 = hex_map.call("hex_to_world", home_hex)
+	apis.set("worker_scene", load("res://scenes/apis/WorkerBee.tscn"))
+	apis.set("guard_scene", load("res://scenes/apis/GuardBee.tscn"))
+	apis.set("drone_scene", load("res://scenes/apis/DroneBee.tscn"))
+	apis.set("queen_scene", load("res://scenes/apis/QueenBee.tscn"))
+	apis.call("setup", self, home_pos, resource_system)
+	apis.call_deferred("spawn_initial")
+
+	# Provide vector field reference to workers after spawn
+	await get_tree().process_frame
+	for child in apis.get_children():
+		if child.has_method("set"):
+			child.set("vector_field", vector_field)
+			if mycelium:
+				child.set("mycelium", mycelium)
+
+func _setup_build() -> void:
+	build_system.call("setup", hex_map, resource_system, comb_root)
+
+func set_build_mode(mode: String) -> void:
+	build_mode = mode
+	if mode == "comb":
+		# optional: show ghost via HexMap hover tint
+		hex_map.set("hover_color", Color(0.9, 0.8, 0.4, 0.6))
+	else:
+		hex_map.set("hover_color", Color(0.9, 0.8, 0.2, 0.6))
+
+func undo_last_build() -> void:
+	if build_history.size() == 0:
+		return
+	var last: Vector2i = build_history.pop_back()
+	build_system.call("remove_comb", last)
+
+func _ensure_mycelium() -> void:
+	if not mycelium:
+		mycelium = Node.new()
+		mycelium.name = "MyceliumAI"
+		mycelium.set_script(load("res://src/ai/MyceliumAI.gd"))
+		add_child(mycelium)
+		mycelium.call("setup", map_data, hex_map)
+
+func _on_new_seed(s: int) -> void:
+	world_seed = s
+	_restart_from_seed()
+
+func _on_restart_seed() -> void:
+	_restart_from_seed()
+
+func _restart_from_seed() -> void:
+	set_process(false)
+	_clear_world_nodes()
+	_generate()
+	_update_hexmap_visuals()
+	_spawn_apis()
+	_ensure_vector_field()
+	_ensure_mycelium()
+	world_elapsed = 0.0
+	defeat_timer = -1.0
+	spore_accumulator = 0.0
+	vector_accumulator = 0.0
+	last_upkeep_time = 0.0
+	set_process(true)
+
+func _update_spore_field() -> void:
+	if not mycelium:
+		return
+	mycelium.call("step", 0.2) # low-frequency growth step
+	var spore_field: Dictionary = mycelium.call("get_spore_field")
+	hex_map.set("__spore_data__", spore_field)
+	hex_map.call_deferred("queue_redraw")
+
+func _check_win_lose() -> void:
+	# Win: survive N minutes
+	if survive_minutes > 0 and world_elapsed >= survive_minutes * 60.0:
+		_end_game(true)
+		return
+	# Lose: queen dead triggers defeat timer
+	var queen: Node = apis.find_child("QueenBee", true, false)
+	if queen == null:
+		if defeat_timer < 0.0:
+			defeat_timer = defeat_delay_s
+	if defeat_timer >= 0.0:
+		defeat_timer -= get_process_delta_time()
+		if defeat_timer <= 0.0:
+			_end_game(false)
+
+func _end_game(victory: bool) -> void:
+	set_process(false)
+	var hud: Node = get_node("../HUD")
+	if hud:
+		var msg: String = "Victory: Survived" if victory else "Defeat: Queen lost"
+		hud.call("show_end", msg)

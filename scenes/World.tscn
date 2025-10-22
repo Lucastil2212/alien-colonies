@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/world/World.gd" id=1]
+[ext_resource type="Script" path="res://src/world/HexMap.gd" id=2]
+[ext_resource type="Script" path="res://src/world/FlowerField.gd" id=3]
+[ext_resource type="PackedScene" path="res://scenes/apis/WorkerBee.tscn" id=10]
+[ext_resource type="PackedScene" path="res://scenes/apis/GuardBee.tscn" id=11]
+[ext_resource type="PackedScene" path="res://scenes/apis/DroneBee.tscn" id=12]
+[ext_resource type="PackedScene" path="res://scenes/apis/QueenBee.tscn" id=13]
+[ext_resource type="Script" path="res://src/factions/apis/ApisFaction.gd" id=14]
+[ext_resource type="Script" path="res://src/sim/ResourceSystem.gd" id=15]
+[ext_resource type="Script" path="res://src/sim/BuildSystem.gd" id=16]
+
+[node name="World" type="Node2D"]
+script = ExtResource( 1 )
+
+[node name="HexMap" type="Node2D" parent="."]
+script = ExtResource( 2 )
+[node name="ResourceSystem" type="Node" parent="."]
+script = ExtResource( 15 )
+
+[node name="ApisFaction" type="Node2D" parent="."]
+script = ExtResource( 14 )
+position = Vector2( 0, 0 )
+
+[node name="CombRoot" type="Node2D" parent="."]
+
+[node name="BuildSystem" type="Node" parent="."]
+script = ExtResource( 16 )
+
+[node name="FlowerFields" type="Node2D" parent="."]
+
+[node name="FlowerField" type="Node2D" parent="FlowerFields"]
+script = ExtResource( 3 )
+position = Vector2( 0, 0 )
