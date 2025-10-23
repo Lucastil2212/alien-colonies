@@ -4,6 +4,7 @@ extends CanvasLayer
 @onready var brood_label: Label = $Margin/VBox/Brood
 @onready var time_label: Label = $Margin/VBox/Time
 @onready var heatmap_label: Label = $Margin/VBox/Heatmap
+@onready var score_label: Label = $Margin/VBox/Score
 @onready var seed_edit: LineEdit = $Margin/VBox/SeedHBox/SeedEdit
 @onready var new_seed_btn: Button = $Margin/VBox/SeedHBox/NewSeed
 @onready var restart_seed_btn: Button = $Margin/VBox/SeedHBox/RestartSeed
@@ -46,6 +47,10 @@ func set_heatmap_mode(m: int) -> void:
 			heatmap_label.text = "Heatmap: Moisture"
 		3:
 			heatmap_label.text = "Heatmap: Spore"
+
+func set_score(score: int, target: int) -> void:
+	if score_label:
+		score_label.text = "Score: %d / %d" % [score, target]
 
 func show_end(msg: String) -> void:
 	end_label.text = msg

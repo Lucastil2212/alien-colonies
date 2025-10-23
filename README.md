@@ -24,8 +24,9 @@ Or open the project in the Godot editor and press F5.
 - Bees auto-harvest from flower anchors (nectar→honey, pollen→brood)
 - Build hex-comb; closed areas increase honey cap
 - Waggle corridors speed flyers; cost small upkeep (honey/min)
-- Mycelium spreads toward moisture, emits spore fields (slow + light DoT)
-- Win/Lose: survive N minutes (set in `src/world/World.gd`)
+- Mycelium spreads toward moisture, emits spore fields (slow + DoT)
+- Win: reach Colony Score target (honey + brood + claimed anchors)
+- Lose: Queen lost (short defeat timer)
 
 ## Seed & Replay
 HUD includes a seed input with New Seed and Restart Seed to regenerate or replay the current seed deterministically.

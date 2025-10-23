@@ -18,6 +18,9 @@ func spawn_initial() -> void:
 	if queen_scene:
 		var q = queen_scene.instantiate()
 		q.position = home_pos
+		q.set("world_node", world_node)
+		if world_node and world_node.has_node("MyceliumAI"):
+			q.set("mycelium", world_node.get_node("MyceliumAI"))
 		add_child(q)
 	for i in 4:
 		if worker_scene:
@@ -30,10 +33,18 @@ func spawn_initial() -> void:
 	if guard_scene:
 		var g = guard_scene.instantiate()
 		g.position = home_pos + Vector2(32, 0)
+		g.set("home_pos", home_pos)
+		g.set("world_node", world_node)
+		if world_node and world_node.has_node("MyceliumAI"):
+			g.set("mycelium", world_node.get_node("MyceliumAI"))
 		add_child(g)
 	if drone_scene:
 		var d = drone_scene.instantiate()
 		d.position = home_pos + Vector2(-32, 0)
+		d.set("base_pos", d.position)
+		d.set("world_node", world_node)
+		if world_node and world_node.has_node("MyceliumAI"):
+			d.set("mycelium", world_node.get_node("MyceliumAI"))
 		add_child(d)
 
 func randf_range(a: float, b: float) -> float:

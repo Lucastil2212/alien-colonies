@@ -23,6 +23,9 @@ text = "Time: 0.0s"
 [node name="Heatmap" type="Label" parent="Margin/VBox"]
 text = "Heatmap: Biome"
 
+[node name="Score" type="Label" parent="Margin/VBox"]
+text = "Score: 0 / 0"
+
 [node name="SeedHBox" type="HBoxContainer" parent="Margin/VBox"]
 
 [node name="SeedLabel" type="Label" parent="Margin/VBox/SeedHBox"]

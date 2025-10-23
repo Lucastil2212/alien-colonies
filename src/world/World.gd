@@ -2,6 +2,12 @@ extends Node2D
 
 @export var world_seed: int = 12345
 
+# Colony Score settings
+@export var score_target: int = 400
+@export var score_w_honey: float = 1.0
+@export var score_w_brood: float = 1.0
+@export var score_w_anchor: float = 100.0
+
 var map_data
 @onready var hex_map: Node2D = $HexMap
 @onready var flower_root: Node2D = $FlowerFields
@@ -11,6 +17,11 @@ var map_data
 @onready var build_system: Node = $BuildSystem
 @onready var comb_root: Node2D = $CombRoot
 @onready var mycelium: Node = null
+
+# Colony Score state
+var claimed_anchors: Dictionary = {}
+var _score_accum: float = 0.0
+var _current_score: int = 0
 
 var heatmap_mode: int = 0
 var world_elapsed: float = 0.0
@@ -98,6 +109,16 @@ func _process(_delta: float) -> void:
 	if spore_accumulator >= 0.2:
 		spore_accumulator = 0.0
 		_update_spore_field()
+	# Throttled spore field updates handled above; now update Colony Score at ~1 Hz
+	_score_accum += _delta
+	if _score_accum >= 1.0:
+		_score_accum = 0.0
+		_recompute_claimed_anchors()
+		_current_score = compute_colony_score()
+		var hud: Node = get_node("../HUD")
+		if hud:
+			hud.call("set_score", _current_score, score_target)
+
 	_check_win_lose()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -170,6 +191,29 @@ func _ensure_mycelium() -> void:
 		add_child(mycelium)
 		mycelium.call("setup", map_data, hex_map)
 
+func _recompute_claimed_anchors() -> void:
+	claimed_anchors.clear()
+	if not build_system:
+		return
+	var placed: Dictionary = build_system.get("placed")
+	for a in map_data.anchors:
+		claimed_anchors[a] = _is_anchor_claimed(a, placed)
+
+func _is_anchor_claimed(a: Vector2i, placed: Dictionary) -> bool:
+	for h in placed.keys():
+		if Hex._hex_distance(a, h) <= 1:
+			return true
+	return false
+
+func compute_colony_score() -> int:
+	var honey: float = float(resource_system.get("honey"))
+	var brood: float = float(resource_system.get("brood"))
+	var anchors_claimed: int = 0
+	for a in map_data.anchors:
+		if bool(claimed_anchors.get(a, false)):
+			anchors_claimed += 1
+	return int(honey * score_w_honey + brood * score_w_brood + float(anchors_claimed) * score_w_anchor)
+
 func _on_new_seed(s: int) -> void:
 	world_seed = s
 	_restart_from_seed()
@@ -201,10 +245,16 @@ func _update_spore_field() -> void:
 	hex_map.call_deferred("queue_redraw")
 
 func _check_win_lose() -> void:
-	# Win: survive N minutes
-	if survive_minutes > 0 and world_elapsed >= survive_minutes * 60.0:
-		_end_game(true)
-		return
+	# Win: Colony Score target (primary if target > 0)
+	if score_target > 0:
+		if _current_score >= score_target:
+			_end_game(true)
+			return
+	else:
+		# Fallback: survive N minutes
+		if survive_minutes > 0 and world_elapsed >= survive_minutes * 60.0:
+			_end_game(true)
+			return
 	# Lose: queen dead triggers defeat timer
 	var queen: Node = apis.find_child("QueenBee", true, false)
 	if queen == null:
