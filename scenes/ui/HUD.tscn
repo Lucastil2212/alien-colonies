@@ -40,3 +40,33 @@ text = "New Seed"
 
 [node name="RestartSeed" type="Button" parent="Margin/VBox/SeedHBox"]
 text = "Restart Seed"
+
+[node name="Help" type="Button" parent="Margin/VBox"]
+text = "Help"
+
+[node name="HelpPanel" type="Panel" parent="."]
+visible = false
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 760.0
+offset_bottom = 520.0
+
+[node name="VBox" type="VBoxContainer" parent="HelpPanel"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 708.0
+offset_bottom = 468.0
+
+[node name="Title" type="Label" parent="HelpPanel/VBox"]
+text = "How to Play"
+theme_override_colors/font_color = Color( 1, 1, 1, 1 )
+
+[node name="Body" type="RichTextLabel" parent="HelpPanel/VBox"]
+bbcode_enabled = true
+fit_content = true
+text = "[b]Goal[/b]: Reach the Colony Score target (honey + brood + anchors).\n\n[b]Controls[/b]\n- Move camera: WASD / arrows\n- Zoom: Q / E\n- Heatmap: H\n- Waggle corridor: R (pick start) → Right-click to end\n- Quick build comb: Hold B + Left-click\n\n[b]Loop[/b]\n1) Send Workers to flowers.\n2) Lay waggle corridors for speed.\n3) Build comb; enclosures raise honey cap.\n4) Avoid spore zones (slow + DoT).\n5) Claim anchors by building near them.\n"
+
+[node name="Buttons" type="HBoxContainer" parent="HelpPanel/VBox"]
+
+[node name="Close" type="Button" parent="HelpPanel/VBox/Buttons"]
+text = "Close"

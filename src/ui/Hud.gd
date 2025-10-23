@@ -8,6 +8,9 @@ extends CanvasLayer
 @onready var seed_edit: LineEdit = $Margin/VBox/SeedHBox/SeedEdit
 @onready var new_seed_btn: Button = $Margin/VBox/SeedHBox/NewSeed
 @onready var restart_seed_btn: Button = $Margin/VBox/SeedHBox/RestartSeed
+@onready var help_btn: Button = $Margin/VBox/Help
+@onready var help_panel: Panel = $HelpPanel
+@onready var help_close_btn: Button = $HelpPanel/VBox/Buttons/Close
 
 var elapsed: float = 0.0
 var heatmap_mode: int = 0
@@ -24,6 +27,8 @@ func _ready() -> void:
 	end_label.position = Vector2(400, 200)
 	new_seed_btn.pressed.connect(_on_new_seed)
 	restart_seed_btn.pressed.connect(_on_restart_seed)
+	help_btn.pressed.connect(_on_help)
+	help_close_btn.pressed.connect(_on_help_close)
 	if _pending_seed != -1 and seed_edit:
 		seed_edit.text = str(_pending_seed)
 		_pending_seed = -1
@@ -55,6 +60,12 @@ func set_score(score: int, target: int) -> void:
 func show_end(msg: String) -> void:
 	end_label.text = msg
 	end_label.visible = true
+
+func _on_help() -> void:
+	help_panel.visible = true
+
+func _on_help_close() -> void:
+	help_panel.visible = false
 
 signal new_seed_requested(seed: int)
 signal restart_seed_requested()

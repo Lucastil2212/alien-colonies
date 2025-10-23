@@ -8,12 +8,19 @@ var hubs: Array[Vector2i] = []
 var links: Array[Dictionary] = [] # each: {"a": Vector2i, "b": Vector2i}
 var spore_towers: Array[Vector2i] = []
 var spore_field: Dictionary = {} # Dictionary hex->intensity
+var degree: Dictionary = {} # node -> degree count (maintained incrementally)
 
 @export var step_size: int = 1
 @export var branch_chance: float = 0.1
 @export var tower_degree_threshold: int = 3
 @export var spore_strength: float = 1.0
 @export var spread_bias_moisture: float = 0.6
+@export var max_links: int = 600
+@export var max_towers: int = 120
+@export var growth_budget_per_step: int = 8
+@export var spore_rebuild_interval_s: float = 0.5
+
+var _spore_rebuild_accum: float = 0.0
 
 func setup(map_data_in, hex_map_in) -> void:
 	map_data = map_data_in
@@ -34,7 +41,10 @@ func setup(map_data_in, hex_map_in) -> void:
 func step(growth_rate: float) -> void:
 	# Simple growth: from each hub, extend toward local highest moisture direction
 	var new_hubs: Array[Vector2i] = []
+	var budget: int = growth_budget_per_step
 	for h in hubs:
+		if budget <= 0:
+			break
 		var best_dir: Vector2i = h
 		var best_score: float = -1e9
 		for n in HexUtil.neighbors(h.x, h.y):
@@ -45,16 +55,18 @@ func step(growth_rate: float) -> void:
 			if score > best_score and not _link_exists(h, n):
 				best_score = score
 				best_dir = n
-		if best_dir != h and randf() < growth_rate:
-			links.append({"a": h, "b": best_dir})
+		if best_dir != h and randf() < growth_rate and links.size() < max_links:
+			_links_add(h, best_dir)
+			budget -= 1
 			new_hubs.append(best_dir)
 			# occasional branch
-			if randf() < branch_chance:
+			if budget > 0 and randf() < branch_chance:
 				var neighs: Array[Vector2i] = HexUtil.neighbors(best_dir.x, best_dir.y)
 				neighs.shuffle()
 				for nb in neighs:
-					if _in_bounds(nb) and not _link_exists(best_dir, nb):
-						links.append({"a": best_dir, "b": nb})
+					if _in_bounds(nb) and not _link_exists(best_dir, nb) and links.size() < max_links:
+						_links_add(best_dir, nb)
+						budget -= 1
 						new_hubs.append(nb)
 						break
 	
@@ -62,27 +74,30 @@ func step(growth_rate: float) -> void:
 	for nh in new_hubs:
 		if not hubs.has(nh):
 			hubs.append(nh)
-	# Place towers on nodes with degree>=threshold
-	var degree: Dictionary = {}
-	for l in links:
-		var la: Vector2i = l["a"]
-		var lb: Vector2i = l["b"]
-		degree[la] = int(degree.get(la, 0)) + 1
-		degree[lb] = int(degree.get(lb, 0)) + 1
-	for k in degree.keys():
-		if degree[k] >= tower_degree_threshold and not spore_towers.has(k):
-			spore_towers.append(k)
+	# Towers added incrementally in _links_add via degree checks
 	
-	# Rebuild spore field as radial falloff from towers
-	spore_field.clear()
-	for t in spore_towers:
-		for p in HexUtil.hex_range(t, 3):
-			if not _in_bounds(p):
-				continue
-			var d: int = max(1, _hex_distance(t, p))
-			var val: float = spore_strength / float(d)
-			var cur: float = float(spore_field.get(p, 0.0))
-			spore_field[p] = cur + val
+	# Rebuild spore field on interval only
+	_spore_rebuild_accum += growth_rate
+	if _spore_rebuild_accum >= spore_rebuild_interval_s:
+		_spore_rebuild_accum = 0.0
+		spore_field.clear()
+		for t in spore_towers:
+			for p in HexUtil.hex_range(t, 3):
+				if not _in_bounds(p):
+					continue
+				var d: int = max(1, _hex_distance(t, p))
+				var val: float = spore_strength / float(d)
+				var cur: float = float(spore_field.get(p, 0.0))
+				spore_field[p] = cur + val
+
+func _links_add(a: Vector2i, b: Vector2i) -> void:
+	links.append({"a": a, "b": b})
+	degree[a] = int(degree.get(a, 0)) + 1
+	degree[b] = int(degree.get(b, 0)) + 1
+	if int(degree[a]) >= tower_degree_threshold and not spore_towers.has(a) and spore_towers.size() < max_towers:
+		spore_towers.append(a)
+	if int(degree[b]) >= tower_degree_threshold and not spore_towers.has(b) and spore_towers.size() < max_towers:
+		spore_towers.append(b)
 
 func get_spore_field() -> Dictionary:
 	return spore_field

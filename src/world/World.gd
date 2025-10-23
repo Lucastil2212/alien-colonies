@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 				vector_field.call("refresh_from_upkeep")
 	# Throttle spore field updates to ~5 Hz
 	spore_accumulator += _delta
-	if spore_accumulator >= 0.2:
+	if spore_accumulator >= 0.25:
 		spore_accumulator = 0.0
 		_update_spore_field()
 	# Throttled spore field updates handled above; now update Colony Score at ~1 Hz
