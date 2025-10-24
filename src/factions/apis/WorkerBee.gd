@@ -3,8 +3,8 @@ extends Node2D
 var HexUtil: Script = null
 
 @export var move_speed: float = 140.0
-@export var carry_cap_nectar: float = 10.0
-@export var carry_cap_pollen: float = 6.0
+@export var carry_cap_nectar: float = 12.0
+@export var carry_cap_pollen: float = 8.0
 @export var max_hp: float = 40.0
 
 var carried_nectar: float = 0.0

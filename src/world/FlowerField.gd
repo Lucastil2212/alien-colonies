@@ -4,7 +4,7 @@ extends Node2D
 @export var pollen_max: float = 20.0
 @export var nectar: float = 50.0
 @export var pollen: float = 20.0
-@export var nectar_regen_per_min: float = 20.0
+@export var nectar_regen_per_min: float = 24.0
 @export var pollen_regen_per_min: float = 6.0
 
 var _accum: float = 0.0

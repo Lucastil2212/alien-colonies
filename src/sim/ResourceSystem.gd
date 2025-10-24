@@ -2,7 +2,7 @@ extends Node
 
 signal resources_updated(honey: float, brood: float)
 
-@export var honey: float = 0.0
+@export var honey: float = 50.0
 @export var brood: float = 0.0
 @export var honey_cap_base: float = 200.0
 var honey_cap_bonus: float = 0.0

@@ -21,3 +21,9 @@ text = "Cancel"
 
 [node name="Undo" type="Button" parent="Margin/VBox"]
 text = "Undo"
+
+[node name="Storage" type="Button" parent="Margin/VBox"]
+text = "Storage"
+
+[node name="Resin" type="Button" parent="Margin/VBox"]
+text = "Resin"

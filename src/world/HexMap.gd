@@ -21,6 +21,7 @@ var heatmap_mode: int = 0 # 0=biome,1=waggle,2=moisture (stub),3=spore
 var __moisture_data__: PackedFloat32Array
 var __vector_field__: Node = null
 var __build_mode__: String = "none"
+var __claimed_anchors__: Dictionary = {}
 
 func _ready() -> void:
 	HexUtil = load("res://src/core/Hex.gd")
@@ -72,6 +73,10 @@ func _draw() -> void:
 	for a in __anchors__:
 		var ac: Vector2 = HexUtil.axial_to_pixel_pointy(a.x, a.y, hex_size)
 		draw_circle(ac, hex_size * 0.3, Color(1, 0.2, 0.2, 0.9))
+		# If claimed, draw a subtle ring highlight
+		if __claimed_anchors__.has(a) and bool(__claimed_anchors__[a]):
+			var ring_col := Color(1.0, 0.9, 0.3, 0.7)
+			draw_arc(ac, hex_size * 0.55, 0, TAU, 36, ring_col, 2.0)
 
 	# Waggle vectors overlay (mode 1): draw sampled arrows with heads
 	if heatmap_mode == 1 and __vector_field__:

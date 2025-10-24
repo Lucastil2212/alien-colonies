@@ -26,6 +26,12 @@ text = "Heatmap: Biome"
 [node name="Score" type="Label" parent="Margin/VBox"]
 text = "Score: 0 / 0"
 
+[node name="Cap" type="Label" parent="Margin/VBox"]
+text = "Cap: 0"
+
+[node name="Upkeep" type="Label" parent="Margin/VBox"]
+text = "Waggle upkeep: 0/min"
+
 [node name="SeedHBox" type="HBoxContainer" parent="Margin/VBox"]
 
 [node name="SeedLabel" type="Label" parent="Margin/VBox/SeedHBox"]
@@ -64,7 +70,7 @@ theme_override_colors/font_color = Color( 1, 1, 1, 1 )
 [node name="Body" type="RichTextLabel" parent="HelpPanel/VBox"]
 bbcode_enabled = true
 fit_content = true
-text = "[b]Goal[/b]: Reach the Colony Score target (honey + brood + anchors).\n\n[b]Controls[/b]\n- Move camera: WASD / arrows\n- Zoom: Q / E\n- Heatmap: H\n- Waggle corridor: R (pick start) → Right-click to end\n- Quick build comb: Hold B + Left-click\n\n[b]Loop[/b]\n1) Send Workers to flowers.\n2) Lay waggle corridors for speed.\n3) Build comb; enclosures raise honey cap.\n4) Avoid spore zones (slow + DoT).\n5) Claim anchors by building near them.\n"
+text = "[b]Goal[/b]: Reach the Colony Score target (honey + brood + anchors).\n\n[b]Controls[/b]\n- Move camera: WASD / arrows\n- Zoom: Q / E\n- Heatmap: H\n- Waggle corridor: R (pick start) → Right-click to end\n- Quick build comb: Hold B + Left-click\n\n[b]Loop[/b]\n1) Send Workers to flowers.\n2) Lay waggle corridors for speed.\n3) Build comb; enclosures raise honey cap.\n4) Avoid spore zones (slow + DoT).\n5) Claim anchors by building near them.\n\n[b]Placement rules[/b]\n- First comb must be next to an anchor.\n- Later comb must touch existing comb.\n\n[b]Build palette[/b]\n- Storage: increases Honey cap (stronger inside closed enclosure).\n- Resin: slowly clears spores in a small radius.\n"
 
 [node name="Buttons" type="HBoxContainer" parent="HelpPanel/VBox"]
 

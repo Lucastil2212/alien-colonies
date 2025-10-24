@@ -39,6 +39,9 @@ func can_place(hex: Vector2i) -> bool:
 func place_comb(hex: Vector2i) -> bool:
 	if not can_place(hex):
 		return false
+	# Enforce Apis comb rule: first comb must be near an anchor; subsequent comb must be adjacent to existing comb
+	if not _can_place_comb_adjacent_or_anchor(hex):
+		return false
 	if not resource_system.call("spend_honey", comb_cost_honey):
 		return false
 	var tile := Node2D.new()
@@ -205,3 +208,18 @@ func _recompute_bbox_from_placed() -> void:
 
 func _request_enclosure_recompute() -> void:
 	recompute_pending = true
+
+func _can_place_comb_adjacent_or_anchor(hex: Vector2i) -> bool:
+	# If no comb placed yet: require within 1 hex of any anchor
+	if placed.size() == 0:
+		var md = world_node.get("map_data") if world_node and world_node.has_method("get") else null
+		if md and md.anchors and md.anchors.size() > 0:
+			for a in md.anchors:
+				if HexUtil._hex_distance(hex, a) <= 1:
+					return true
+		return false
+	# Otherwise require adjacency to any existing comb
+	for nb in HexUtil.neighbors(hex.x, hex.y):
+		if placed.has(nb):
+			return true
+	return false

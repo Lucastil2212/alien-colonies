@@ -230,6 +230,10 @@ func _recompute_claimed_anchors() -> void:
 	var placed: Dictionary = build_system.get("placed")
 	for a in map_data.anchors:
 		claimed_anchors[a] = _is_anchor_claimed(a, placed)
+	# Push claimed anchors to HexMap for visual rings
+	if hex_map:
+		hex_map.set("__claimed_anchors__", claimed_anchors)
+		hex_map.call_deferred("queue_redraw")
 
 func _is_anchor_claimed(a: Vector2i, placed: Dictionary) -> bool:
 	for h in placed.keys():
