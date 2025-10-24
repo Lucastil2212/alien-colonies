@@ -131,6 +131,12 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("place_route"):
 		hex_map.call("start_route")
+		# Ensure user sees waggle overlay while placing
+		heatmap_mode = 1
+		hex_map.set("heatmap_mode", heatmap_mode)
+		var hud: Node = get_node("../HUD")
+		if hud:
+			hud.call("set_heatmap_mode", heatmap_mode)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		# Finish route and imprint into vector field
 		var routes: Array = hex_map.call("get_and_clear_routes")

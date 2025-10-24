@@ -69,6 +69,21 @@ func _draw() -> void:
 			"resin":
 				_draw_ghost_ring(c, Color(1.0, 0.6, 0.2, 0.7))
 
+	# Waggle route placement preview
+	if placing_route and route_start.x > -9999:
+		var s: Vector2 = HexUtil.axial_to_pixel_pointy(route_start.x, route_start.y, hex_size)
+		# Start marker
+		draw_circle(s, hex_size * 0.25, Color(1.0, 0.95, 0.3, 0.9))
+		if hover_hex.x > -9999:
+			var e: Vector2 = HexUtil.axial_to_pixel_pointy(hover_hex.x, hover_hex.y, hex_size)
+			var dir: Vector2 = (e - s).normalized()
+			var col: Color = Color(waggle_color.r, waggle_color.g, waggle_color.b, 0.95)
+			draw_line(s, e, col, 3.0)
+			var head_base: Vector2 = e
+			var left: Vector2 = head_base + dir.rotated(-0.9) * 8.0
+			var right: Vector2 = head_base + dir.rotated(0.9) * 8.0
+			draw_polygon(PackedVector2Array([head_base, left, right]), [col])
+
 	# Anchors
 	for a in __anchors__:
 		var ac: Vector2 = HexUtil.axial_to_pixel_pointy(a.x, a.y, hex_size)
