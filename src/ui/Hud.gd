@@ -5,6 +5,8 @@ extends CanvasLayer
 @onready var time_label: Label = $Margin/VBox/Time
 @onready var heatmap_label: Label = $Margin/VBox/Heatmap
 @onready var score_label: Label = $Margin/VBox/Score
+var cap_label: Label = null
+var upkeep_label: Label = null
 @onready var seed_edit: LineEdit = $Margin/VBox/SeedHBox/SeedEdit
 @onready var new_seed_btn: Button = $Margin/VBox/SeedHBox/NewSeed
 @onready var restart_seed_btn: Button = $Margin/VBox/SeedHBox/RestartSeed
@@ -32,6 +34,11 @@ func _ready() -> void:
 	if _pending_seed != -1 and seed_edit:
 		seed_edit.text = str(_pending_seed)
 		_pending_seed = -1
+	# Optional nodes: Cap/Upkeep may not exist in scene
+	if has_node("Margin/VBox/Cap"):
+		cap_label = get_node("Margin/VBox/Cap")
+	if has_node("Margin/VBox/Upkeep"):
+		upkeep_label = get_node("Margin/VBox/Upkeep")
 
 func _process(delta: float) -> void:
 	elapsed += delta
@@ -40,6 +47,17 @@ func _process(delta: float) -> void:
 func set_resources(honey: float, brood: float) -> void:
 	honey_label.text = "Honey: %.0f" % honey
 	brood_label.text = "Brood: %.0f" % brood
+	# Optionally update cap if available via world reference
+	var world := get_node("../World")
+	if world:
+		var rs := world.get_node("ResourceSystem")
+		if rs and cap_label:
+			var cap := float(rs.get("honey_cap_base")) + float(rs.get("honey_cap_bonus"))
+			cap_label.text = "Cap: %.0f" % cap
+		var vf := world.get_node("VectorField") if world.has_node("VectorField") else null
+		if vf and upkeep_label:
+			var upm := float(vf.get("upkeep_honey_per_min"))
+			upkeep_label.text = "Waggle upkeep: %.1f/min" % upm
 
 func set_heatmap_mode(m: int) -> void:
 	heatmap_mode = m

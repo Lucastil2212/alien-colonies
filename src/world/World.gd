@@ -32,7 +32,8 @@ var spore_accumulator: float = 0.0
 var vector_accumulator: float = 0.0
 var last_upkeep_time: float = 0.0
 var build_mode: String = "none"
-var build_history: Array[Vector2i] = []
+# Track history of placed items for undo: each entry is {"type": String, "hex": Vector2i}
+var build_history: Array = []
 
 func _ready() -> void:
 	_generate()
@@ -50,9 +51,9 @@ func _ready() -> void:
 		hud.connect("restart_seed_requested", Callable(self, "_on_restart_seed"))
 
 func _generate() -> void:
-	var columns: int = int(hex_map.get("columns"))
-	var rows: int = int(hex_map.get("rows"))
-	var size: float = float(hex_map.get("hex_size"))
+	var columns: int = hex_map.get("columns")
+	var rows: int = hex_map.get("rows")
+	var size: float = hex_map.get("hex_size")
 	var mapgen_script: Resource = load("res://src/world/MapGen.gd")
 	map_data = mapgen_script.call("generate", world_seed, columns, rows, size)
 
@@ -63,6 +64,8 @@ func _update_hexmap_visuals() -> void:
 		return
 	# Extend HexMap drawing by setting colors via exported arrays on the node itself
 	hex_map.set("__biome_data__", map_data.biome)
+	# Provide moisture array for moisture heatmap mode
+	hex_map.set("__moisture_data__", map_data.moisture)
 	hex_map.set("__anchors__", map_data.anchors)
 	hex_map.call_deferred("queue_redraw")
 
@@ -89,7 +92,11 @@ func _ensure_vector_field() -> void:
 	if not vector_field:
 		vector_field = Node.new()
 		vector_field.set_script(load("res://src/world/VectorField.gd"))
+		vector_field.name = "VectorField"
 		add_child(vector_field)
+	# Expose vector field to HexMap for waggle overlay sampling
+	if hex_map:
+		hex_map.set("__vector_field__", vector_field)
 
 func _process(_delta: float) -> void:
 	world_elapsed += _delta
@@ -137,12 +144,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		var hud: Node = get_node("../HUD")
 		if hud:
 			hud.call("set_heatmap_mode", heatmap_mode)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.is_key_pressed(Key.KEY_B):
-		# Quick build: hold B and left-click to place comb
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var h: Vector2i = hex_map.call("_hex_at", get_global_mouse_position())
-		if hex_map.call("_in_bounds", h):
+		if not hex_map.call("_in_bounds", h):
+			return
+		# Quick comb build with B held
+		if Input.is_key_pressed(Key.KEY_B):
 			if build_system.call("place_comb", h):
-				build_history.append(h)
+				build_history.append({"type": "comb", "hex": h})
+				return
+		# Palette-driven builds
+		match build_mode:
+			"storage":
+				if build_system.call("place_storage", h):
+					build_history.append({"type": "storage", "hex": h})
+			"resin":
+				if build_system.call("place_resin", h):
+					build_history.append({"type": "resin", "hex": h})
 
 func _spawn_apis() -> void:
 	if not apis:
@@ -167,21 +185,33 @@ func _spawn_apis() -> void:
 				child.set("mycelium", mycelium)
 
 func _setup_build() -> void:
-	build_system.call("setup", hex_map, resource_system, comb_root)
+	build_system.call("setup", hex_map, resource_system, comb_root, self)
 
 func set_build_mode(mode: String) -> void:
 	build_mode = mode
 	if mode == "comb":
 		# optional: show ghost via HexMap hover tint
 		hex_map.set("hover_color", Color(0.9, 0.8, 0.4, 0.6))
+	elif mode == "storage":
+		hex_map.set("hover_color", Color(0.6, 0.9, 0.6, 0.6))
+	elif mode == "resin":
+		hex_map.set("hover_color", Color(0.9, 0.6, 0.2, 0.6))
 	else:
 		hex_map.set("hover_color", Color(0.9, 0.8, 0.2, 0.6))
 
 func undo_last_build() -> void:
 	if build_history.size() == 0:
 		return
-	var last: Vector2i = build_history.pop_back()
-	build_system.call("remove_comb", last)
+	var last = build_history.pop_back()
+	var t: String = String(last.get("type", "comb"))
+	var h: Vector2i = last.get("hex", Vector2i(0, 0))
+	match t:
+		"comb":
+			build_system.call("remove_comb", h)
+		"storage":
+			build_system.call("remove_storage", h)
+		"resin":
+			build_system.call("remove_resin", h)
 
 func _ensure_mycelium() -> void:
 	if not mycelium:

@@ -18,6 +18,8 @@ var placing_route: bool = false
 var route_start: Vector2i = Vector2i(-9999, -9999)
 var __spore_data__: Dictionary = {}
 var heatmap_mode: int = 0 # 0=biome,1=waggle,2=moisture (stub),3=spore
+var __moisture_data__: PackedFloat32Array
+var __vector_field__: Node = null
 
 func _ready() -> void:
 	HexUtil = load("res://src/core/Hex.gd")
@@ -37,6 +39,11 @@ func _draw() -> void:
 				0:
 					if __biome_data__ and idx < __biome_data__.size():
 						cell_color = _biome_color(__biome_data__[idx])
+				2:
+					if __moisture_data__ and idx < __moisture_data__.size():
+						var mv: float = clamp(__moisture_data__[idx], 0.0, 1.0)
+						# blue-ish gradient for moisture
+						cell_color = Color(0.3 * (1.0 - mv), 0.5 * (1.0 - mv), 0.8 * mv + 0.2, 0.9)
 				3:
 					var v: float = 0.0
 					var key: Vector2i = Vector2i(q, r)
@@ -59,6 +66,20 @@ func _draw() -> void:
 	for a in __anchors__:
 		var ac: Vector2 = HexUtil.axial_to_pixel_pointy(a.x, a.y, hex_size)
 		draw_circle(ac, hex_size * 0.3, Color(1, 0.2, 0.2, 0.9))
+
+	# Waggle vectors overlay (mode 1): draw sampled arrows
+	if heatmap_mode == 1 and __vector_field__:
+		for r in range(0, rows, 2):
+			for q in range(0, columns, 2):
+				var h: Vector2i = Vector2i(q, r)
+				var v: Vector2 = __vector_field__.call("get_vector", h)
+				var mag: float = v.length()
+				if mag > 0.05:
+					var c2: Vector2 = HexUtil.axial_to_pixel_pointy(q, r, hex_size)
+					var dir: Vector2 = v.normalized()
+					var len: float = clamp(mag * 10.0, 6.0, 14.0)
+					var col: Color = Color(waggle_color.r, waggle_color.g, waggle_color.b, clamp(0.3 + mag * 0.7, 0.3, 1.0))
+					draw_line(c2 - dir * len * 0.5, c2 + dir * len * 0.5, col, 2.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:

@@ -7,4 +7,4 @@ func _draw() -> void:
 	draw_polyline(corners + PackedVector2Array([corners[0]]), Color(0.6, 0.5, 0.2), 2.0)
 
 func _ready() -> void:
-	update()
+	queue_redraw()

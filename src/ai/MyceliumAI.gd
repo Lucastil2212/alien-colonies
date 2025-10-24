@@ -9,6 +9,7 @@ var links: Array[Dictionary] = [] # each: {"a": Vector2i, "b": Vector2i}
 var spore_towers: Array[Vector2i] = []
 var spore_field: Dictionary = {} # Dictionary hex->intensity
 var degree: Dictionary = {} # node -> degree count (maintained incrementally)
+var clearing_sources: Dictionary = {} # hex -> {"r": int, "s": float}
 
 @export var step_size: int = 1
 @export var branch_chance: float = 0.1
@@ -89,6 +90,20 @@ func step(growth_rate: float) -> void:
 				var val: float = spore_strength / float(d)
 				var cur: float = float(spore_field.get(p, 0.0))
 				spore_field[p] = cur + val
+		# Apply clearing sources (e.g., resin burners)
+		for h in clearing_sources.keys():
+			var r: int = int(clearing_sources[h]["r"])
+			var s: float = float(clearing_sources[h]["s"])
+			for p2 in HexUtil.hex_range(h, r):
+				if not _in_bounds(p2):
+					continue
+				var d2: int = max(1, _hex_distance(h, p2))
+				var cur2: float = float(spore_field.get(p2, 0.0))
+				var reduced: float = max(0.0, cur2 - s / float(d2))
+				if reduced <= 0.0001:
+					spore_field.erase(p2)
+				else:
+					spore_field[p2] = reduced
 
 func _links_add(a: Vector2i, b: Vector2i) -> void:
 	links.append({"a": a, "b": b})
@@ -101,6 +116,13 @@ func _links_add(a: Vector2i, b: Vector2i) -> void:
 
 func get_spore_field() -> Dictionary:
 	return spore_field
+
+func register_resin_burner(h: Vector2i, radius: int, strength: float) -> void:
+	clearing_sources[h] = {"r": radius, "s": strength}
+
+func unregister_resin_burner(h: Vector2i) -> void:
+	if clearing_sources.has(h):
+		clearing_sources.erase(h)
 
 func _in_bounds(h: Vector2i) -> bool:
 	return h.x >= 0 and h.x < map_data.columns and h.y >= 0 and h.y < map_data.rows
