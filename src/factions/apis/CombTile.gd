@@ -8,3 +8,6 @@ func _draw() -> void:
 
 func _ready() -> void:
 	queue_redraw()
+
+func get_hover_stats() -> String:
+	return "Comb Tile"

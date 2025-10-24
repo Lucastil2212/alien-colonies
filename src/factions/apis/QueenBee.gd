@@ -25,3 +25,6 @@ func apply_damage(d: float) -> void:
     hp = max(0.0, hp - d)
     if hp <= 0.0:
         queue_free()
+
+func get_hover_stats() -> String:
+    return "Queen — HP %.0f" % [hp]

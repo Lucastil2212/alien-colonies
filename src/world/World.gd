@@ -313,3 +313,37 @@ func _end_game(victory: bool) -> void:
 	if hud:
 		var msg: String = "Victory: Survived" if victory else "Defeat: Queen lost"
 		hud.call("show_end", msg)
+
+func get_hover_object_stats(hex: Vector2i) -> String:
+	# Return a concise description for the nearest object/unit to the hex center
+	if not hex_map:
+		return ""
+	var center_any = hex_map.call("hex_to_world", hex)
+	var center: Vector2 = center_any as Vector2
+	var best_node: Node2D = null
+	var best_d: float = 1e9
+	var radius_px: float = float(hex_map.get("hex_size")) * 0.8
+	# Search in comb/buildings
+	for n in comb_root.get_children():
+		if n is Node2D and n.has_method("get_hover_stats"):
+			var d: float = (n.global_position - center).length()
+			if d < best_d and d <= radius_px:
+				best_d = d
+				best_node = n
+	# Search flowers
+	for n2 in flower_root.get_children():
+		if n2 is Node2D and n2.has_method("get_hover_stats"):
+			var d2: float = (n2.global_position - center).length()
+			if d2 < best_d and d2 <= radius_px:
+				best_d = d2
+				best_node = n2
+	# Search units
+	for u in apis.get_children():
+		if u is Node2D and u.has_method("get_hover_stats"):
+			var du: float = (u.global_position - center).length()
+			if du < best_d and du <= radius_px:
+				best_d = du
+				best_node = u
+	if best_node:
+		return String(best_node.call("get_hover_stats"))
+	return ""

@@ -87,6 +87,39 @@ func _move_towards(goal: Vector2, delta: float) -> void:
 			speed *= spore_slow_factor
 			apply_damage(spore_dot_per_sec * delta)
 	global_position += dir * speed * delta
+	queue_redraw()
+
+func _draw() -> void:
+	# Visualize intent: draw arrow to flower or home when moving
+	var col := Color(1.0, 0.9, 0.2, 0.8)
+	match state:
+		State.TO_FLOWER:
+			if target_flower and is_instance_valid(target_flower):
+				var to := to_local(target_flower.global_position)
+				draw_line(Vector2.ZERO, to, col, 2.0)
+				var dir := (to - Vector2.ZERO).normalized()
+				var head := to
+				draw_polygon(PackedVector2Array([head, head + dir.rotated(-0.8) * 6.0, head + dir.rotated(0.8) * 6.0]), [col])
+		State.RETURN:
+			if home_pos:
+				var to2 := to_local(home_pos)
+				draw_line(Vector2.ZERO, to2, Color(0.7, 1.0, 0.7, 0.8), 2.0)
+				var dir2 := (to2 - Vector2.ZERO).normalized()
+				var head2 := to2
+				draw_polygon(PackedVector2Array([head2, head2 + dir2.rotated(-0.8) * 6.0, head2 + dir2.rotated(0.8) * 6.0]), [Color(0.7, 1.0, 0.7, 0.8)])
+
+func _state_name() -> String:
+	match state:
+		State.IDLE: return "Idle"
+		State.TO_FLOWER: return "To Flower"
+		State.HARVEST: return "Harvest"
+		State.RETURN: return "Return"
+	return "?"
+
+func get_hover_stats() -> String:
+	return "Worker — HP %.0f | Carry N %.0f/%.0f, P %.0f/%.0f | %s" % [
+		hp, carried_nectar, carry_cap_nectar, carried_pollen, carry_cap_pollen, _state_name()
+	]
 
 func _select_flower() -> void:
 	if not world_node:

@@ -31,6 +31,9 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 8.0, Color(1.0, 0.8, 0.2))
 	draw_circle(Vector2(0, 0), 5.5, Color(1.0, 0.55, 0.1, 0.8))
 
+func get_hover_stats() -> String:
+	return "Flower — N %.0f/%.0f, P %.0f/%.0f" % [nectar, nectar_max, pollen, pollen_max]
+
 func _ready() -> void:
 	set_process(true)
 	queue_redraw()

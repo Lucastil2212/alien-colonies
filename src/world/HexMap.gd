@@ -22,6 +22,7 @@ var __moisture_data__: PackedFloat32Array
 var __vector_field__: Node = null
 var __build_mode__: String = "none"
 var __claimed_anchors__: Dictionary = {}
+var __hover_text__: String = ""
 
 func _ready() -> void:
 	HexUtil = load("res://src/core/Hex.gd")
@@ -68,6 +69,13 @@ func _draw() -> void:
 				_draw_ghost_circle(c, Color(0.5, 1.0, 0.5, 0.6))
 			"resin":
 				_draw_ghost_ring(c, Color(1.0, 0.6, 0.2, 0.7))
+		# Hover tooltip text
+		if __hover_text__ and __hover_text__.length() > 0:
+			var label_pos := c + Vector2(12, -12)
+			draw_rect(Rect2(label_pos - Vector2(4, 16), Vector2(260, 22)), Color(0, 0, 0, 0.6), true)
+			var font := ThemeDB.fallback_font
+			var fsize := ThemeDB.fallback_font_size
+			draw_string(font, label_pos, __hover_text__, HORIZONTAL_ALIGNMENT_LEFT, 252, fsize, Color(1,1,1,0.95))
 
 	# Waggle route placement preview
 	if placing_route and route_start.x > -9999:
@@ -124,6 +132,7 @@ func _draw_ghost_ring(center: Vector2, color: Color) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_hover_to(get_global_mouse_position())
+		_update_hover_text()
 		queue_redraw()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var h := _hex_at(get_global_mouse_position())
@@ -147,6 +156,38 @@ func _hover_to(pos: Vector2) -> void:
 		hover_hex = h
 	else:
 		hover_hex = Vector2i(-9999, -9999)
+	__hover_text__ = ""
+
+func _update_hover_text() -> void:
+	if hover_hex.x < 0:
+		__hover_text__ = ""
+		return
+	# Basic tile info
+	var parts: Array[String] = []
+	var idx: int = hover_hex.y * columns + hover_hex.x
+	if __biome_data__ and idx < __biome_data__.size():
+		parts.append("Tile: %s" % _biome_name(__biome_data__[idx]))
+	if __moisture_data__ and idx < __moisture_data__.size():
+		parts.append("Moisture: %.2f" % clamp(__moisture_data__[idx], 0.0, 1.0))
+	# Spore
+	var sp: float = 0.0
+	if __spore_data__.has(hover_hex):
+		sp = float(__spore_data__[hover_hex])
+		parts.append("Spore: %.2f" % sp)
+	# Object at tile (comb/storage/resin/units)
+	var world := get_node("../World") if has_node("../World") else null
+	if world and world.has_method("get_hover_object_stats"):
+		var obj_txt := String(world.call("get_hover_object_stats", hover_hex))
+		if obj_txt.length() > 0:
+			parts.append(obj_txt)
+	# Build mode hint
+	if __build_mode__ == "comb":
+		parts.append("Place Comb")
+	elif __build_mode__ == "storage":
+		parts.append("Place Storage")
+	elif __build_mode__ == "resin":
+		parts.append("Place Resin")
+	__hover_text__ = ", ".join(parts)
 
 func _hex_at(pos: Vector2) -> Vector2i:
 	var local: Vector2 = to_local(pos)
@@ -169,6 +210,13 @@ func _biome_color(b: int) -> Color:
 			return Color(0.55, 0.55, 0.6, 1.0)
 		_:
 			return Color(0.5, 0.65, 0.5, 1.0)
+
+func _biome_name(b: int) -> String:
+	match b:
+		MapGenClass.BIOME_MEADOW: return "Meadow"
+		MapGenClass.BIOME_WETLAND: return "Wetland"
+		MapGenClass.BIOME_ROCKY: return "Rocky"
+		_: return "Plains"
 
 signal route_created
 

@@ -20,3 +20,6 @@ func _draw() -> void:
     draw_circle(Vector2.ZERO, 6.0, Color(0.95, 0.6, 0.2, 0.9))
     draw_arc(Vector2.ZERO, rpx, 0, TAU, 30, Color(0.95, 0.6, 0.2, a), 2.0)
 
+func get_hover_stats() -> String:
+    return "Resin Burner — radius %d, strength %.1f" % [radius, strength]
+

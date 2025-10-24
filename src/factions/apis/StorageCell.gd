@@ -12,3 +12,6 @@ func _ready() -> void:
     set_process(false)
     queue_redraw()
 
+func get_hover_stats() -> String:
+    return "Storage Cell — +Cap inside %d / outside %d" % [cap_bonus_inside, cap_bonus_outside]
+
