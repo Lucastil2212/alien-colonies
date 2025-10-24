@@ -20,6 +20,7 @@ var __spore_data__: Dictionary = {}
 var heatmap_mode: int = 0 # 0=biome,1=waggle,2=moisture (stub),3=spore
 var __moisture_data__: PackedFloat32Array
 var __vector_field__: Node = null
+var __build_mode__: String = "none"
 
 func _ready() -> void:
 	HexUtil = load("res://src/core/Hex.gd")
@@ -54,20 +55,25 @@ func _draw() -> void:
 				_:
 					cell_color = grid_color
 			draw_colored_polygon(corners, cell_color)
-			draw_polyline(corners + PackedVector2Array([corners[0]]), Color.BLACK, 1.0)
+			draw_polyline(corners + PackedVector2Array([corners[0]]), Color(0, 0, 0, 0.9), 2.0)
 
 	# Hover highlight
 	if hover_hex.x > -9999:
 		var c: Vector2 = HexUtil.axial_to_pixel_pointy(hover_hex.x, hover_hex.y, hex_size)
 		var hc: PackedVector2Array = HexUtil.hex_corners_pointy(c, hex_size)
 		draw_colored_polygon(hc, hover_color)
+		match __build_mode__:
+			"storage":
+				_draw_ghost_circle(c, Color(0.5, 1.0, 0.5, 0.6))
+			"resin":
+				_draw_ghost_ring(c, Color(1.0, 0.6, 0.2, 0.7))
 
 	# Anchors
 	for a in __anchors__:
 		var ac: Vector2 = HexUtil.axial_to_pixel_pointy(a.x, a.y, hex_size)
 		draw_circle(ac, hex_size * 0.3, Color(1, 0.2, 0.2, 0.9))
 
-	# Waggle vectors overlay (mode 1): draw sampled arrows
+	# Waggle vectors overlay (mode 1): draw sampled arrows with heads
 	if heatmap_mode == 1 and __vector_field__:
 		for r in range(0, rows, 2):
 			for q in range(0, columns, 2):
@@ -77,9 +83,23 @@ func _draw() -> void:
 				if mag > 0.05:
 					var c2: Vector2 = HexUtil.axial_to_pixel_pointy(q, r, hex_size)
 					var dir: Vector2 = v.normalized()
-					var len: float = clamp(mag * 10.0, 6.0, 14.0)
-					var col: Color = Color(waggle_color.r, waggle_color.g, waggle_color.b, clamp(0.3 + mag * 0.7, 0.3, 1.0))
-					draw_line(c2 - dir * len * 0.5, c2 + dir * len * 0.5, col, 2.0)
+					var len: float = clamp(mag * 12.0, 8.0, 18.0)
+					var col: Color = Color(waggle_color.r, waggle_color.g, waggle_color.b, clamp(0.4 + mag * 0.6, 0.4, 1.0))
+					draw_line(c2 - dir * len * 0.5, c2 + dir * len * 0.4, col, 3.0)
+					var head_base: Vector2 = c2 + dir * len * 0.4
+					var left: Vector2 = head_base + dir.rotated(-0.9) * 6.0
+					var right: Vector2 = head_base + dir.rotated(0.9) * 6.0
+					draw_polygon(PackedVector2Array([head_base, left, right]), [col])
+
+func _draw_ghost_circle(center: Vector2, color: Color) -> void:
+	draw_circle(center, hex_size * 0.45, color)
+	draw_circle(center, hex_size * 0.25, Color(color.r * 0.9, color.g * 0.9, color.b * 0.9, min(1.0, color.a + 0.2)))
+
+func _draw_ghost_ring(center: Vector2, color: Color) -> void:
+	var inner: float = hex_size * 0.35
+	var outer: float = hex_size * 0.55
+	draw_arc(center, outer, 0, TAU, 30, color, 3.0)
+	draw_arc(center, inner, 0, TAU, 30, color, 2.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:

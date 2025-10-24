@@ -198,6 +198,8 @@ func set_build_mode(mode: String) -> void:
 		hex_map.set("hover_color", Color(0.9, 0.6, 0.2, 0.6))
 	else:
 		hex_map.set("hover_color", Color(0.9, 0.8, 0.2, 0.6))
+	# Inform HexMap of current build mode for ghost preview
+	hex_map.set("__build_mode__", build_mode)
 
 func undo_last_build() -> void:
 	if build_history.size() == 0:

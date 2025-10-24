@@ -81,9 +81,15 @@ func show_end(msg: String) -> void:
 
 func _on_help() -> void:
 	help_panel.visible = true
+	# Ensure help panel is above overlays: raise this CanvasLayer and panel z-index
+	if help_panel:
+		help_panel.z_index = 100
+	layer = 50
 
 func _on_help_close() -> void:
 	help_panel.visible = false
+	# Restore default layer
+	layer = 0
 
 signal new_seed_requested(seed: int)
 signal restart_seed_requested()
