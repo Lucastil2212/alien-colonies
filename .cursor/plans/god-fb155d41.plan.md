@@ -1,4 +1,52 @@
-<!-- fb155d41-f3e9-489d-811d-9fba57fb5863 5768fb65-53de-40fc-bdb6-97e476cbca98 -->
+---
+name: Alien Colonies — Godot 4 + GDScript (Apis MVP) Implementation Plan
+overview: ""
+todos:
+  - id: 44b57582-72d9-46c2-9f94-7ede57273e10
+    content: Initialize Godot 4 project, Main.tscn, input map, camera controls
+    status: pending
+  - id: 4b29c449-f141-4bdd-ab42-962d345ce98d
+    content: Implement axial hex math, renderer, grid picking
+    status: pending
+  - id: 3000f22d-18e0-4ef9-913f-4a8eef6f8e86
+    content: Noise-based height/moisture, biome tagging, anchors placement
+    status: pending
+  - id: 0e234c20-0a9a-4ca8-a2b0-3715596b73fa
+    content: Implement Nectar/Pollen nodes with regen; Honey/Brood conversion
+    status: pending
+  - id: 58adb766-8ec9-4b43-801d-3589caf738e0
+    content: Create Worker/Guard/Drone/Queen scenes and state machines
+    status: pending
+  - id: 6e56956e-4d86-43b9-b29f-19240e3ed928
+    content: VectorField + A→B corridor placement, decay/upkeep, movement boost
+    status: pending
+  - id: 8c1bd0b8-4482-43d3-8532-05f04f5ac5ce
+    content: Comb tile placement, enclosure detection, bonuses, costs
+    status: pending
+  - id: 0cff36c4-a280-4944-a15c-223d7b384b95
+    content: HUD bars for Honey/Pollen/Brood; messages; timer
+    status: pending
+  - id: c0acf1c4-4457-49aa-9780-a32cf591bb3b
+    content: Build menu, ghost previews, validation, undo window
+    status: pending
+  - id: a91d0c4a-8630-42dc-ae8e-1922db975f3f
+    content: "Overlays: waggle vectors, moisture, spore; toggle cycle"
+    status: pending
+  - id: 1b835b3d-360b-46db-94a3-89c5b920b396
+    content: Space-colonization growth, spore towers, DoT/slow field
+    status: pending
+  - id: 5192f991-c586-4452-8ac1-3bbb11700c74
+    content: Colony score calc, survive N minutes, queen death defeat
+    status: pending
+  - id: 5e39fde5-9370-4361-8569-86015c96cfac
+    content: Optimize update cadence, pooling, field resolution, LOD
+    status: pending
+  - id: 87958910-5768-4f83-aad0-dafd71db1a4d
+    content: Deterministic RNG wrapper and replay seed UI
+    status: pending
+isProject: false
+---
+
 # Alien Colonies — Godot 4 + GDScript (Apis MVP) Implementation Plan
 
 ## Scope (First Playable)
@@ -98,20 +146,3 @@ func grow_step():
 - New seed → play Apis loop → survive/score → end screen.
 - Heatmap toggles: waggle vectors, moisture, spore.
 - 60 FPS on mid-range Linux; deterministic seed replay of growth/routes.
-
-### To-dos
-
-- [ ] Initialize Godot 4 project, Main.tscn, input map, camera controls
-- [ ] Implement axial hex math, renderer, grid picking
-- [ ] Noise-based height/moisture, biome tagging, anchors placement
-- [ ] Implement Nectar/Pollen nodes with regen; Honey/Brood conversion
-- [ ] Create Worker/Guard/Drone/Queen scenes and state machines
-- [ ] VectorField + A→B corridor placement, decay/upkeep, movement boost
-- [ ] Comb tile placement, enclosure detection, bonuses, costs
-- [ ] HUD bars for Honey/Pollen/Brood; messages; timer
-- [ ] Build menu, ghost previews, validation, undo window
-- [ ] Overlays: waggle vectors, moisture, spore; toggle cycle
-- [ ] Space-colonization growth, spore towers, DoT/slow field
-- [ ] Colony score calc, survive N minutes, queen death defeat
-- [ ] Optimize update cadence, pooling, field resolution, LOD
-- [ ] Deterministic RNG wrapper and replay seed UI

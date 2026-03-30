@@ -1,4 +1,31 @@
-<!-- 70f7d7b0-ac46-42b6-b4fe-5a1343f95617 4028caf7-b72f-4a54-ab80-ca062166c7aa -->
+---
+name: Apis MVP Playability — Surgical Edits
+overview: ""
+todos:
+  - id: c6f0630f-cedf-4167-bdfa-cadd069810d2
+    content: Add Storage and Resin buttons to BuildPalette.tscn
+    status: pending
+  - id: 344d84b5-04cf-489b-bf98-6dcf5ae16234
+    content: Enforce comb adjacency and anchor rule in BuildSystem.gd
+    status: pending
+  - id: 1818a984-3ae1-4bfa-afe1-5ebd6f9fc4f5
+    content: Add Cap and Upkeep labels to HUD.tscn
+    status: pending
+  - id: 69cd0760-40d8-4c5c-81c5-1e26a6dc3686
+    content: Set initial honey to 50 in ResourceSystem.gd
+    status: pending
+  - id: d3a54e3a-a5b2-4e8c-9eef-455a1307d632
+    content: Push and render claimed anchors ring in HexMap
+    status: pending
+  - id: 3ebbb3dd-46da-46ed-b0e1-ddee6128d21f
+    content: Increase worker carry and flower nectar regen slightly
+    status: pending
+  - id: 31174a9d-b2ad-448a-a7f7-42704d5b52c4
+    content: Update HUD help text for adjacency and new buttons
+    status: pending
+isProject: false
+---
+
 # Apis MVP Playability — Surgical Edits
 
 ## Scope
@@ -44,7 +71,7 @@ Enable a minimal but satisfying Apis loop: place comb next to anchors, build Sto
   - `hex_map.queue_redraw()`
 - File: `src/world/HexMap.gd`
 - Add `var __claimed_anchors__: Dictionary = {}`
-- In `_draw()`, after drawing anchors, draw a subtle ring around those with `true` in `__claimed_anchors__` (e.g., golden circle slightly larger than anchor dot).
+- In `_draw()`, after drawing anchors, draw a subtle ring around those with `true` in `__claimed_anchors_`_ (e.g., golden circle slightly larger than anchor dot).
 
 ### 6) Early economy nudge (tiny, reversible)
 
@@ -70,12 +97,3 @@ Enable a minimal but satisfying Apis loop: place comb next to anchors, build Sto
 - Early loop feels faster (~20–40s sooner to first enclosure) via small carry/regen buffs.
 - Help text reflects adjacency rule and buttons.
 
-### To-dos
-
-- [ ] Add Storage and Resin buttons to BuildPalette.tscn
-- [ ] Enforce comb adjacency and anchor rule in BuildSystem.gd
-- [ ] Add Cap and Upkeep labels to HUD.tscn
-- [ ] Set initial honey to 50 in ResourceSystem.gd
-- [ ] Push and render claimed anchors ring in HexMap
-- [ ] Increase worker carry and flower nectar regen slightly
-- [ ] Update HUD help text for adjacency and new buttons

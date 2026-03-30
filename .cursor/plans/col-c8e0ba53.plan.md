@@ -1,4 +1,34 @@
-<!-- c8e0ba53-6c89-43dc-92bf-c9015cca78ed 658bbbb9-2984-44a9-9216-4f9c9722800d -->
+---
+name: Colony Score + Unit Health & Spore DoT (MVP)
+overview: ""
+todos:
+  - id: 0cc67313-e64f-40bf-8fb0-c16fdd107270
+    content: Add score weights/target and compute score in World.gd
+    status: pending
+  - id: a103a706-0671-449e-9255-05dc727780e6
+    content: Detect and track claimed anchors near comb tiles (radius 1)
+    status: pending
+  - id: 828380f6-8fb8-4f4a-8e72-2f2649466a93
+    content: Add Score label to HUD and update via set_score
+    status: pending
+  - id: a1b9d884-bfe6-4c42-a13c-554c1ea3a7fa
+    content: Add HP and spore DoT to WorkerBee.gd
+    status: pending
+  - id: fca2d3d3-fa4c-45b9-a2b1-83a2ec9c253a
+    content: Add HP and spore DoT to GuardBee, DroneBee, QueenBee
+    status: pending
+  - id: ef0459dd-d45b-4eca-b1d0-f74843b5cf1f
+    content: Replace survive-minutes with Colony Score win check
+    status: pending
+  - id: efa3a590-d4af-4acf-bc7c-5b3450db69e3
+    content: Expose weights, target, DoT, slow factors as exports
+    status: pending
+  - id: 3a51bfa0-9d80-45ef-968c-9acf42bd8a4e
+    content: Update README to reflect Colony Score win condition
+    status: pending
+isProject: false
+---
+
 # Colony Score + Unit Health & Spore DoT (MVP)
 
 ## Overview
@@ -81,14 +111,3 @@ func compute_colony_score() -> int:
 
 - Guard combat, Drone pulse interactions, Storage/Brood cell buildings, polished enclosure bonuses.
 - Faction switch and Formica systems.
-
-### To-dos
-
-- [ ] Add score weights/target and compute score in World.gd
-- [ ] Detect and track claimed anchors near comb tiles (radius 1)
-- [ ] Add Score label to HUD and update via set_score
-- [ ] Add HP and spore DoT to WorkerBee.gd
-- [ ] Add HP and spore DoT to GuardBee, DroneBee, QueenBee
-- [ ] Replace survive-minutes with Colony Score win check
-- [ ] Expose weights, target, DoT, slow factors as exports
-- [ ] Update README to reflect Colony Score win condition
