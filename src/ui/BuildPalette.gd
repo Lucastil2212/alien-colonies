@@ -1,8 +1,8 @@
 extends CanvasLayer
 
-@onready var comb_button: Button = $Margin/VBox/Comb
-@onready var cancel_button: Button = $Margin/VBox/Cancel
-@onready var undo_button: Button = $Margin/VBox/Undo
+@onready var comb_button: Button = $Margin/Panel/VBox/Comb
+@onready var cancel_button: Button = $Margin/Panel/VBox/Cancel
+@onready var undo_button: Button = $Margin/Panel/VBox/Undo
 var storage_button: Button = null
 var resin_button: Button = null
 
@@ -13,14 +13,13 @@ func _ready() -> void:
 	cancel_button.pressed.connect(_on_cancel)
 	undo_button.pressed.connect(_on_undo)
 	# Optional buttons: only wire if present in scene
-	if has_node("Margin/VBox/Storage"):
-		storage_button = get_node("Margin/VBox/Storage")
+	var vb := "Margin/Panel/VBox/"
+	if has_node(vb + "Storage"):
+		storage_button = get_node(vb + "Storage")
 		storage_button.pressed.connect(_on_storage)
-		storage_button.tooltip_text = "Storage (20 Honey): Increases Honey cap, stronger inside enclosure"
-	if has_node("Margin/VBox/Resin"):
-		resin_button = get_node("Margin/VBox/Resin")
+	if has_node(vb + "Resin"):
+		resin_button = get_node(vb + "Resin")
 		resin_button.pressed.connect(_on_resin)
-		resin_button.tooltip_text = "Resin Burner (25 Honey): Clears spores in small radius"
 
 func set_world(w: Node) -> void:
 	world = w

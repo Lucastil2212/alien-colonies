@@ -1,36 +1,72 @@
 extends CanvasLayer
 
-@onready var honey_label: Label = $MainDock/VBox/Honey
-@onready var honey_bar: ProgressBar = $MainDock/VBox/HoneyBar
-@onready var brood_label: Label = $MainDock/VBox/Brood
-@onready var time_label: Label = $MainDock/VBox/Time
-@onready var heatmap_label: Label = $MainDock/VBox/Heatmap
-@onready var threat_label: Label = $MainDock/VBox/Threat
-@onready var score_label: Label = $MainDock/VBox/ScoreRow/Score
-@onready var score_bar: ProgressBar = $MainDock/VBox/ScoreBar
+const HELP_BB := """[b]Goal[/b]
+Reach the [b]Colony Score[/b] shown at the top of the sidebar (honey + brood points + big bonus per claimed anchor). Lose if the [b]Queen[/b] dies.
+
+[b]Resources (quick)[/b]
+• [b]Honey[/b] — currency; workers bring it back from flowers. Spend on comb, storage, resin, and waggle upkeep.
+• [b]Brood[/b] — colony growth; contributes to score.
+• [b]Cap[/b] — max honey you can hold; enclosed comb rings and storage raise it.
+• [b]Waggle upkeep[/b] — honey per minute spent maintaining air corridors; delete corridors or earn more honey if this hurts.
+
+[b]Controls[/b]
+• Camera: WASD / arrows · Zoom: Q / E
+• [b]H[/b] — cycle heatmaps (biome, waggle, moisture, spore)
+• [b]R[/b] start waggle, then [b]right-click[/b] end to draw a speed corridor for workers
+• [b]B + left-click[/b] — quick-place comb (same rules as palette)
+• [b]Build[/b] — use buttons on the [b]right[/b] edge of the screen
+
+[b]Loop[/b]
+1) Workers auto-forage at flowers (red anchor markers).
+2) Lay waggles to shorten trips (watch upkeep).
+3) Build comb; close rings to improve storage cap.
+4) Brown/red spore heat (heatmap [b]H[/b]) hurts — use resin or avoid.
+5) Build [b]next to[/b] an unclaimed anchor to “claim” it (gold ring).
+
+[b]Placement[/b]
+• First comb must touch an anchor hex.
+• Later comb must touch existing comb.
+
+[b]Build palette[/b]
+• [b]Storage[/b] — raises honey cap (stronger inside a closed enclosure).
+• [b]Resin[/b] — slowly clears spores nearby.
+"""
+
+@onready var main_scroll: ScrollContainer = $MainDock/Scroll
+@onready var honey_label: Label = $MainDock/Scroll/VBox/Honey
+@onready var honey_bar: ProgressBar = $MainDock/Scroll/VBox/HoneyBar
+@onready var brood_label: Label = $MainDock/Scroll/VBox/Brood
+@onready var time_label: Label = $MainDock/Scroll/VBox/Time
+@onready var heatmap_label: Label = $MainDock/Scroll/VBox/Heatmap
+@onready var threat_label: Label = $MainDock/Scroll/VBox/Threat
+@onready var score_label: Label = $MainDock/Scroll/VBox/ScoreRow/Score
+@onready var score_bar: ProgressBar = $MainDock/Scroll/VBox/ScoreBar
 var cap_label: Label
 var upkeep_label: Label
-@onready var seed_edit: LineEdit = $MainDock/VBox/SeedHBox/SeedEdit
-@onready var new_seed_btn: Button = $MainDock/VBox/SeedHBox/NewSeed
-@onready var restart_seed_btn: Button = $MainDock/VBox/SeedHBox/RestartSeed
-@onready var help_btn: Button = $MainDock/VBox/Help
+@onready var seed_edit: LineEdit = $MainDock/Scroll/VBox/SeedHBox/SeedEdit
+@onready var new_seed_btn: Button = $MainDock/Scroll/VBox/SeedHBox/NewSeed
+@onready var restart_seed_btn: Button = $MainDock/Scroll/VBox/SeedHBox/RestartSeed
+@onready var help_btn: Button = $MainDock/Scroll/VBox/Help
 @onready var help_panel: PanelContainer = $HelpPanel
+@onready var help_body: RichTextLabel = $HelpPanel/VBox/HelpScroll/Body
 @onready var help_close_btn: Button = $HelpPanel/VBox/Buttons/Close
 
-@onready var obj_waggle: Label = $MainDock/VBox/ObjWaggle
-@onready var obj_anchor: Label = $MainDock/VBox/ObjAnchor
-@onready var obj_score: Label = $MainDock/VBox/ObjScore
-@onready var obj_heatmap: Label = $MainDock/VBox/ObjHeatmap
+@onready var obj_waggle: Label = $MainDock/Scroll/VBox/ObjWaggle
+@onready var obj_anchor: Label = $MainDock/Scroll/VBox/ObjAnchor
+@onready var obj_score: Label = $MainDock/Scroll/VBox/ObjScore
+@onready var obj_heatmap: Label = $MainDock/Scroll/VBox/ObjHeatmap
 
-@onready var build_mode_line: Label = $InspectDock/InspectVBox/BuildModeLine
-@onready var build_costs_line: Label = $InspectDock/InspectVBox/BuildCostsLine
-@onready var hover_line: RichTextLabel = $InspectDock/InspectVBox/HoverLine
+@onready var build_mode_line: RichTextLabel = $MainDock/Scroll/VBox/BuildModeLine
+@onready var build_costs_line: Label = $MainDock/Scroll/VBox/BuildCostsLine
+@onready var hover_line: RichTextLabel = $MainDock/Scroll/VBox/HoverLine
+@onready var tip_line: RichTextLabel = $MainDock/Scroll/VBox/TipLine
 
 @onready var toast: Label = $Toast
 @onready var toast_timer: Timer = $ToastTimer
 
 @onready var run_start_panel: PanelContainer = $RunStartPanel
-@onready var run_start_goal: Label = $RunStartPanel/RSVBox/RSGoal
+@onready var run_start_intro: RichTextLabel = $RunStartPanel/RSVBox/RSIntro
+@onready var run_start_goal: RichTextLabel = $RunStartPanel/RSVBox/RSGoal
 @onready var run_diff_option: OptionButton = $RunStartPanel/RSVBox/RSDifficulty
 @onready var run_start_btn: Button = $RunStartPanel/RSVBox/RSStart
 
@@ -56,11 +92,16 @@ var _obj_anchor_done: bool = false
 var _obj_score_done: bool = false
 var _obj_heatmap_done: bool = false
 
+var _tip_elapsed: float = 0.0
+var _tip_index: int = 0
+
 
 func _ready() -> void:
 	set_process(true)
-	cap_label = get_node_or_null("MainDock/VBox/Cap") as Label
-	upkeep_label = get_node_or_null("MainDock/VBox/Upkeep") as Label
+	cap_label = get_node_or_null("MainDock/Scroll/VBox/Cap") as Label
+	upkeep_label = get_node_or_null("MainDock/Scroll/VBox/Upkeep") as Label
+	if help_body:
+		help_body.text = HELP_BB
 	if _pending_seed != -1 and seed_edit:
 		seed_edit.text = str(_pending_seed)
 		_pending_seed = -1
@@ -85,6 +126,31 @@ func _ready() -> void:
 	end_panel.visible = false
 	toast.visible = false
 
+	_apply_term_tooltips()
+	get_viewport().size_changed.connect(_update_sidebar_height)
+	call_deferred("_update_sidebar_height")
+
+
+func _update_sidebar_height() -> void:
+	if main_scroll == null:
+		return
+	var h: float = get_viewport().get_visible_rect().size.y - 24.0
+	main_scroll.custom_minimum_size.y = clamp(h, 220.0, 900.0)
+
+
+func _apply_term_tooltips() -> void:
+	honey_label.tooltip_text = "Honey is your main currency. Workers collect it at flowers and spend it on building and waggle upkeep."
+	brood_label.tooltip_text = "Brood represents colony population/health. It adds directly to your Colony score."
+	time_label.tooltip_text = "Time since this run started (after you press Start)."
+	heatmap_label.tooltip_text = "Press H to cycle overlays: biome, waggle flow, moisture, spores."
+	threat_label.tooltip_text = "Peak spore strength near your hive (within a few hexes). Lower is safer — use resin or avoid standing in spores."
+	score_label.tooltip_text = "Colony score = honey×weight + brood×weight + claimed anchors×large bonus. Reach the target to win."
+	if cap_label:
+		cap_label.tooltip_text = "Maximum honey you can store. Build storages and enclosed comb to raise the cap."
+	if upkeep_label:
+		upkeep_label.tooltip_text = "Honey consumed per minute to keep waggle corridors active. Remove corridors (undo/rebuild) if you're starved."
+	help_btn.tooltip_text = "Opens the full guide. Hover labels and build buttons also explain terms."
+
 
 func on_world_ready(world: Node) -> void:
 	_world = world
@@ -96,6 +162,8 @@ func on_world_ready(world: Node) -> void:
 	end_panel.visible = false
 	_reset_objectives()
 	_reset_milestones()
+	_tip_elapsed = 0.0
+	_tip_index = 0
 
 
 func on_world_restarted(world: Node) -> void:
@@ -109,6 +177,7 @@ func on_world_restarted(world: Node) -> void:
 	_reset_milestones()
 	if seed_edit and world:
 		seed_edit.text = str(world.get("world_seed"))
+	_tip_elapsed = 0.0
 
 
 func _connect_world_signals(world: Node) -> void:
@@ -139,13 +208,14 @@ func _on_run_start_pressed() -> void:
 	_world.process_mode = Node.PROCESS_MODE_INHERIT
 	_update_run_start_goal()
 	set_score(0, int(_world.call("get_effective_score_target")))
+	show_toast("Use build buttons on the right. Hover stats here for glossary tooltips.")
 
 
 func _update_run_start_goal() -> void:
 	if not _world:
 		return
 	var t: int = int(_world.call("get_effective_score_target"))
-	run_start_goal.text = "Reach Colony Score [b]%d[/b] before the hive is overrun. Keep the Queen alive." % t
+	run_start_goal.text = "Reach Colony Score [b]%d[/b]. Fungus spreads from moist areas — check the spore heatmap with [b]H[/b]. [b]Protect the Queen.[/b]" % t
 
 
 func _reset_milestones() -> void:
@@ -162,10 +232,10 @@ func _reset_objectives() -> void:
 
 
 func _refresh_objective_labels() -> void:
-	obj_waggle.text = ("%s Lay a waggle corridor (R → right-click)" % ("✓" if _obj_waggle_done else "○"))
-	obj_anchor.text = ("%s Claim an anchor (build adjacent)" % ("✓" if _obj_anchor_done else "○"))
-	obj_score.text = ("%s Reach 50 Colony Score" % ("✓" if _obj_score_done else "○"))
-	obj_heatmap.text = ("%s View a heatmap (H)" % ("✓" if _obj_heatmap_done else "○"))
+	obj_waggle.text = ("%s Lay a waggle (R → aim → right-click)" % ("✓" if _obj_waggle_done else "○"))
+	obj_anchor.text = ("%s Claim an anchor (build next to red flower)" % ("✓" if _obj_anchor_done else "○"))
+	obj_score.text = ("%s Reach 50 Colony score" % ("✓" if _obj_score_done else "○"))
+	obj_heatmap.text = ("%s Open heatmap (H) once" % ("✓" if _obj_heatmap_done else "○"))
 
 
 func _on_colony_anchor_claimed(_n: int, _delta: int) -> void:
@@ -173,7 +243,7 @@ func _on_colony_anchor_claimed(_n: int, _delta: int) -> void:
 		return
 	_obj_anchor_done = true
 	_refresh_objective_labels()
-	show_toast("Anchor claimed — territory secured!")
+	show_toast("Anchor claimed — big score bonus per anchor!")
 	_play_milestone_ping()
 
 
@@ -182,7 +252,7 @@ func _on_waggle_placed() -> void:
 		return
 	_obj_waggle_done = true
 	_refresh_objective_labels()
-	show_toast("Waggle corridor placed — guides foragers.")
+	show_toast("Waggle placed — workers move faster along it. Watch honey upkeep!")
 	_play_milestone_ping()
 
 
@@ -191,9 +261,10 @@ func _on_heatmap_used() -> void:
 		return
 	_obj_heatmap_done = true
 	_refresh_objective_labels()
+	show_toast("Try the spore overlay to see fungus pressure.")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _world:
 		return
 	time_label.text = "Time: %.1fs" % float(_world.get("world_elapsed"))
@@ -201,15 +272,50 @@ func _process(_delta: float) -> void:
 		var th: float = float(_world.call("get_spore_threat_near_home"))
 		threat_label.text = "Spore near hive: %.2f" % th
 	var bm: String = String(_world.get("build_mode"))
-	build_mode_line.text = "Build mode: [b]%s[/b]" % _build_mode_pretty(bm)
+	var pretty: String = _build_mode_pretty(bm)
+	build_mode_line.text = "[b]Build mode:[/b] %s" % pretty
+	_rotate_context_tip(delta)
 
 
 func _build_mode_pretty(m: String) -> String:
 	match m:
-		"comb": return "Comb tile"
-		"storage": return "Storage"
-		"resin": return "Resin burner"
-		_: return "(none) — use palette"
+		"comb": return "Comb tile — click a valid hex (or B+click)"
+		"storage": return "Storage — raises honey cap"
+		"resin": return "Resin — shrinks spores nearby"
+		_: return "(none) — pick Comb/Storage/Resin on the right"
+
+
+func _rotate_context_tip(delta: float) -> void:
+	if tip_line == null or run_start_panel.visible:
+		return
+	_tip_elapsed += delta
+	if _tip_elapsed < 14.0:
+		return
+	_tip_elapsed = 0.0
+	var tips: PackedStringArray = _build_tip_pool()
+	if tips.is_empty():
+		return
+	_tip_index = (_tip_index + 1) % tips.size()
+	tip_line.text = tips[_tip_index]
+
+
+func _build_tip_pool() -> PackedStringArray:
+	var arr: PackedStringArray = []
+	arr.append("[b]Honey bar[/b] fills toward your [b]Cap[/b]. Need more room? Build storage or close a comb ring.")
+	arr.append("[b]Colony score[/b] mixes honey, brood, and [b]claimed anchors[/b] — anchors matter most.")
+	arr.append("Press [b]H[/b] until you see [b]spores[/b]; dark tiles hurt bees — place [b]resin[/b] or route around.")
+	arr.append("[b]Waggle:[/b] [b]R[/b], move mouse, [b]right-click[/b]. Upkeep shows under Cap — don’t over-draw.")
+	arr.append("[b]First comb[/b] must touch a [b]red anchor[/b] flower; later comb must touch old comb.")
+	arr.append("Stuck? Read [b]How to play[/b] below — same text as this reference, anytime.")
+	if not _obj_waggle_done:
+		arr.append("Try your first [b]waggle[/b] now — it’s in the objectives list.")
+	if _world and float(_world.call("get_spore_threat_near_home")) > 8.0:
+		arr.append("[b]Spore[/b] is high near home — add [b]resin[/b] or expand away from brown tiles.")
+	if _world:
+		var rs: Node = _world.get_node_or_null("ResourceSystem")
+		if rs and float(rs.get("honey")) < 15.0:
+			arr.append("Honey is low — let workers return from flowers before big builds.")
+	return arr
 
 
 func set_resources(honey: float, brood: float) -> void:
@@ -274,7 +380,7 @@ func _milestone_check(score: int, target: int) -> void:
 	if milestone < 0:
 		return
 	_last_score_for_milestone = milestone
-	show_toast("Milestone: %.0f%% of score target" % (milestone))
+	show_toast("Milestone: %.0f%% of score target" % milestone)
 	_play_milestone_ping()
 
 
@@ -290,7 +396,10 @@ func _play_milestone_ping() -> void:
 
 
 func on_hover_info_changed(bbcode: String) -> void:
-	hover_line.text = bbcode if bbcode.length() > 0 else "[i]Hover the map…[/i]"
+	if bbcode.length() > 0:
+		hover_line.text = "[i]%s[/i]" % bbcode
+	else:
+		hover_line.text = "[i]Hover the map for tile and unit info…[/i]"
 
 
 func show_end_screen(summary: Dictionary) -> void:
