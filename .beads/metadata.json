@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "server",
+  "dolt_database": "alien_colonies",
+  "project_id": "09dcde22-424f-456b-94fc-4cad51b256c0"
+}
