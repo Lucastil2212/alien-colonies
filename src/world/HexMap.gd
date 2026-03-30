@@ -1,5 +1,7 @@
 extends Node2D
 
+signal hover_info_changed(bbcode: String)
+
 var HexUtil: Script = null
 var MapGenClass: Script = null
 
@@ -23,11 +25,15 @@ var __vector_field__: Node = null
 var __build_mode__: String = "none"
 var __claimed_anchors__: Dictionary = {}
 var __hover_text__: String = ""
+var __home_hex__: Vector2i = Vector2i(-9999, -9999)
 
 func _ready() -> void:
 	HexUtil = load("res://src/core/Hex.gd")
 	MapGenClass = load("res://src/world/MapGen.gd")
 	set_process_unhandled_input(true)
+	# Ensure map renders beneath units/objects
+	z_index = -200
+	z_as_relative = false
 	queue_redraw()
 
 func _draw() -> void:
@@ -69,13 +75,6 @@ func _draw() -> void:
 				_draw_ghost_circle(c, Color(0.5, 1.0, 0.5, 0.6))
 			"resin":
 				_draw_ghost_ring(c, Color(1.0, 0.6, 0.2, 0.7))
-		# Hover tooltip text
-		if __hover_text__ and __hover_text__.length() > 0:
-			var label_pos := c + Vector2(12, -12)
-			draw_rect(Rect2(label_pos - Vector2(4, 16), Vector2(260, 22)), Color(0, 0, 0, 0.6), true)
-			var font := ThemeDB.fallback_font
-			var fsize := ThemeDB.fallback_font_size
-			draw_string(font, label_pos, __hover_text__, HORIZONTAL_ALIGNMENT_LEFT, 252, fsize, Color(1,1,1,0.95))
 
 	# Waggle route placement preview
 	if placing_route and route_start.x > -9999:
@@ -101,6 +100,12 @@ func _draw() -> void:
 			var ring_col := Color(1.0, 0.9, 0.3, 0.7)
 			draw_arc(ac, hex_size * 0.55, 0, TAU, 36, ring_col, 2.0)
 
+	# Home marker (queen origin)
+	if __home_hex__.x > -9999:
+		var hc: Vector2 = HexUtil.axial_to_pixel_pointy(__home_hex__.x, __home_hex__.y, hex_size)
+		draw_circle(hc, hex_size * 0.35, Color(0.2, 0.9, 0.3, 0.9))
+		draw_circle(hc, hex_size * 0.18, Color(0.1, 0.5, 0.15, 0.9))
+
 	# Waggle vectors overlay (mode 1): draw sampled arrows with heads
 	if heatmap_mode == 1 and __vector_field__:
 		for r in range(0, rows, 2):
@@ -118,6 +123,25 @@ func _draw() -> void:
 					var left: Vector2 = head_base + dir.rotated(-0.9) * 6.0
 					var right: Vector2 = head_base + dir.rotated(0.9) * 6.0
 					draw_polygon(PackedVector2Array([head_base, left, right]), [col])
+		# Moving dots along stored segments to indicate flow
+		var segs: Array = __vector_field__.get("segments") if __vector_field__.has_method("get") else []
+		if segs and segs.size() > 0:
+			var t: float = float(Time.get_ticks_msec()) / 1000.0
+			for s in segs:
+				if not (s.has("a") and s.has("b")):
+					continue
+				var a: Vector2i = s["a"]
+				var b: Vector2i = s["b"]
+				var a_px: Vector2 = HexUtil.axial_to_pixel_pointy(a.x, a.y, hex_size)
+				var b_px: Vector2 = HexUtil.axial_to_pixel_pointy(b.x, b.y, hex_size)
+				var dir2: Vector2 = (b_px - a_px)
+				var seg_len: float = max(1.0, dir2.length())
+				var dirn: Vector2 = dir2 / seg_len
+				var dots: int = 6
+				for i in dots:
+					var phase: float = fmod(t * 40.0 + float(i) / float(dots), 1.0)
+					var p: Vector2 = a_px + dirn * (phase * seg_len)
+					draw_circle(p, 2.0, Color(waggle_color.r, waggle_color.g, waggle_color.b, 0.9))
 
 func _draw_ghost_circle(center: Vector2, color: Color) -> void:
 	draw_circle(center, hex_size * 0.45, color)
@@ -161,6 +185,7 @@ func _hover_to(pos: Vector2) -> void:
 func _update_hover_text() -> void:
 	if hover_hex.x < 0:
 		__hover_text__ = ""
+		emit_signal("hover_info_changed", "")
 		return
 	# Basic tile info
 	var parts: Array[String] = []
@@ -188,6 +213,10 @@ func _update_hover_text() -> void:
 	elif __build_mode__ == "resin":
 		parts.append("Place Resin")
 	__hover_text__ = ", ".join(parts)
+	var payload: String = __hover_text__
+	if payload.length() == 0 and hover_hex.x >= 0:
+		payload = "Tile empty"
+	emit_signal("hover_info_changed", payload)
 
 func _hex_at(pos: Vector2) -> Vector2i:
 	var local: Vector2 = to_local(pos)

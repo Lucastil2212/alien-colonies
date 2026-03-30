@@ -1,5 +1,9 @@
 extends Node2D
 
+signal colony_anchor_claimed(total: int, delta: int)
+signal waggle_corridor_placed()
+signal heatmap_used()
+
 @export var world_seed: int = 12345
 
 # Colony Score settings
@@ -7,6 +11,10 @@ extends Node2D
 @export var score_w_honey: float = 1.0
 @export var score_w_brood: float = 1.0
 @export var score_w_anchor: float = 100.0
+
+# Runtime mutators (also driven by difficulty preset from HUD at run start)
+@export var mut_score_target_scale: float = 1.0
+@export var mut_spore_scale: float = 1.0
 
 var map_data
 @onready var hex_map: Node2D = $HexMap
@@ -34,21 +42,17 @@ var last_upkeep_time: float = 0.0
 var build_mode: String = "none"
 # Track history of placed items for undo: each entry is {"type": String, "hex": Vector2i}
 var build_history: Array = []
+var _prev_claimed_anchor_count: int = 0
+var _mycelium_spore_base: float = 1.0
 
 func _ready() -> void:
 	_generate()
 	_update_hexmap_visuals()
 	_spawn_apis()
 	_ensure_vector_field()
-	set_process(true)
 	_setup_build()
 	_ensure_mycelium()
-	# Hook HUD seed controls if present
-	var hud: Node = get_node("../HUD")
-	if hud:
-		hud.call("set_seed_value", world_seed)
-		hud.connect("new_seed_requested", Callable(self, "_on_new_seed"))
-		hud.connect("restart_seed_requested", Callable(self, "_on_restart_seed"))
+	call_deferred("_connect_hud")
 
 func _generate() -> void:
 	var columns: int = hex_map.get("columns")
@@ -56,6 +60,67 @@ func _generate() -> void:
 	var size: float = hex_map.get("hex_size")
 	var mapgen_script: Resource = load("res://src/world/MapGen.gd")
 	map_data = mapgen_script.call("generate", world_seed, columns, rows, size)
+
+func _connect_hud() -> void:
+	var hud: Node = get_node_or_null("../HUD")
+	if hud:
+		hud.call("set_seed_value", world_seed)
+		if not hud.is_connected("new_seed_requested", Callable(self, "_on_new_seed")):
+			hud.connect("new_seed_requested", Callable(self, "_on_new_seed"))
+		if not hud.is_connected("restart_seed_requested", Callable(self, "_on_restart_seed")):
+			hud.connect("restart_seed_requested", Callable(self, "_on_restart_seed"))
+		if hex_map and hex_map.has_signal("hover_info_changed") and hud.has_method("on_hover_info_changed"):
+			if not hex_map.is_connected("hover_info_changed", Callable(hud, "on_hover_info_changed")):
+				hex_map.connect("hover_info_changed", Callable(hud, "on_hover_info_changed"))
+		hud.call("on_world_ready", self)
+	else:
+		set_process(true)
+
+func apply_difficulty_index(idx: int) -> void:
+	match idx:
+		0:
+			mut_score_target_scale = 0.85
+			mut_spore_scale = 0.85
+		1:
+			mut_score_target_scale = 1.0
+			mut_spore_scale = 1.0
+		2:
+			mut_score_target_scale = 1.15
+			mut_spore_scale = 1.25
+		_:
+			mut_score_target_scale = 1.0
+			mut_spore_scale = 1.0
+
+func get_effective_score_target() -> int:
+	if score_target <= 0:
+		return 0
+	return maxi(1, int(round(float(score_target) * mut_score_target_scale)))
+
+func refresh_mycelium_mutators() -> void:
+	if mycelium == null:
+		return
+	mycelium.set("spore_strength", _mycelium_spore_base * mut_spore_scale)
+
+func get_spore_threat_near_home() -> float:
+	if hex_map == null:
+		return 0.0
+	var home_any = hex_map.get("__home_hex__")
+	var home: Vector2i = home_any as Vector2i
+	if home.x < -9000:
+		return 0.0
+	var field: Dictionary = {}
+	if mycelium and mycelium.has_method("get_spore_field"):
+		field = mycelium.call("get_spore_field") as Dictionary
+	var peak: float = 0.0
+	var cols: int = int(hex_map.get("columns"))
+	var rows: int = int(hex_map.get("rows"))
+	for r in range(rows):
+		for q in range(cols):
+			var h := Vector2i(q, r)
+			if Hex._hex_distance(home, h) <= 2:
+				if field.has(h):
+					peak = max(peak, float(field[h]))
+	return peak
 
 func _update_hexmap_visuals() -> void:
 	if not hex_map:
@@ -122,9 +187,9 @@ func _process(_delta: float) -> void:
 		_score_accum = 0.0
 		_recompute_claimed_anchors()
 		_current_score = compute_colony_score()
-		var hud: Node = get_node("../HUD")
+		var hud: Node = get_node_or_null("../HUD")
 		if hud:
-			hud.call("set_score", _current_score, score_target)
+			hud.call("set_score", _current_score, get_effective_score_target())
 
 	_check_win_lose()
 
@@ -140,6 +205,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		# Finish route and imprint into vector field
 		var routes: Array = hex_map.call("get_and_clear_routes")
+		if routes.size() > 0:
+			emit_signal("waggle_corridor_placed")
 		for r in routes:
 			var a: Vector2i = r["a"]
 			var b: Vector2i = r["b"]
@@ -150,6 +217,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var hud: Node = get_node("../HUD")
 		if hud:
 			hud.call("set_heatmap_mode", heatmap_mode)
+		emit_signal("heatmap_used")
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var h: Vector2i = hex_map.call("_hex_at", get_global_mouse_position())
 		if not hex_map.call("_in_bounds", h):
@@ -181,6 +249,9 @@ func _spawn_apis() -> void:
 	apis.set("queen_scene", load("res://scenes/apis/QueenBee.tscn"))
 	apis.call("setup", self, home_pos, resource_system)
 	apis.call_deferred("spawn_initial")
+	# Mark home/queen visually on map for clarity
+	if hex_map:
+		hex_map.set("__home_hex__", home_hex)
 
 	# Provide vector field reference to workers after spawn
 	await get_tree().process_frame
@@ -228,6 +299,8 @@ func _ensure_mycelium() -> void:
 		mycelium.set_script(load("res://src/ai/MyceliumAI.gd"))
 		add_child(mycelium)
 		mycelium.call("setup", map_data, hex_map)
+	_mycelium_spore_base = float(mycelium.get("spore_strength"))
+	refresh_mycelium_mutators()
 
 func _recompute_claimed_anchors() -> void:
 	claimed_anchors.clear()
@@ -236,6 +309,15 @@ func _recompute_claimed_anchors() -> void:
 	var placed: Dictionary = build_system.get("placed")
 	for a in map_data.anchors:
 		claimed_anchors[a] = _is_anchor_claimed(a, placed)
+	var claimed_n: int = 0
+	for a in map_data.anchors:
+		if bool(claimed_anchors.get(a, false)):
+			claimed_n += 1
+	if claimed_n > _prev_claimed_anchor_count:
+		emit_signal("colony_anchor_claimed", claimed_n, claimed_n - _prev_claimed_anchor_count)
+		_prev_claimed_anchor_count = claimed_n
+	elif claimed_n < _prev_claimed_anchor_count:
+		_prev_claimed_anchor_count = claimed_n
 	# Push claimed anchors to HexMap for visual rings
 	if hex_map:
 		hex_map.set("__claimed_anchors__", claimed_anchors)
@@ -266,6 +348,9 @@ func _on_restart_seed() -> void:
 func _restart_from_seed() -> void:
 	set_process(false)
 	_clear_world_nodes()
+	if mycelium:
+		mycelium.queue_free()
+		mycelium = null
 	_generate()
 	_update_hexmap_visuals()
 	_spawn_apis()
@@ -276,7 +361,14 @@ func _restart_from_seed() -> void:
 	spore_accumulator = 0.0
 	vector_accumulator = 0.0
 	last_upkeep_time = 0.0
+	_prev_claimed_anchor_count = 0
+	_score_accum = 0.0
+	_current_score = 0
 	set_process(true)
+	var hud: Node = get_node_or_null("../HUD")
+	if hud:
+		hud.call("set_seed_value", world_seed)
+		hud.call("on_world_restarted", self)
 
 func _update_spore_field() -> void:
 	if not mycelium:
@@ -289,13 +381,13 @@ func _update_spore_field() -> void:
 func _check_win_lose() -> void:
 	# Win: Colony Score target (primary if target > 0)
 	if score_target > 0:
-		if _current_score >= score_target:
-			_end_game(true)
+		if _current_score >= get_effective_score_target():
+			_end_game(true, "score")
 			return
 	else:
 		# Fallback: survive N minutes
 		if survive_minutes > 0 and world_elapsed >= survive_minutes * 60.0:
-			_end_game(true)
+			_end_game(true, "survive")
 			return
 	# Lose: queen dead triggers defeat timer
 	var queen: Node = apis.find_child("QueenBee", true, false)
@@ -305,14 +397,41 @@ func _check_win_lose() -> void:
 	if defeat_timer >= 0.0:
 		defeat_timer -= get_process_delta_time()
 		if defeat_timer <= 0.0:
-			_end_game(false)
+			_end_game(false, "")
 
-func _end_game(victory: bool) -> void:
+func get_run_summary(victory: bool, win_mode: String) -> Dictionary:
+	var honey: float = float(resource_system.get("honey"))
+	var brood: float = float(resource_system.get("brood"))
+	var anchors_claimed: int = 0
+	for a in map_data.anchors:
+		if bool(claimed_anchors.get(a, false)):
+			anchors_claimed += 1
+	var honey_pts: int = int(honey * score_w_honey)
+	var brood_pts: int = int(brood * score_w_brood)
+	var anchor_pts: int = int(float(anchors_claimed) * score_w_anchor)
+	return {
+		"victory": victory,
+		"win_mode": win_mode,
+		"seed": world_seed,
+		"time_s": world_elapsed,
+		"score": _current_score,
+		"score_target": get_effective_score_target() if score_target > 0 else 0,
+		"honey": honey,
+		"brood": brood,
+		"anchors_claimed": anchors_claimed,
+		"anchors_total": map_data.anchors.size(),
+		"score_parts": {"honey_pts": honey_pts, "brood_pts": brood_pts, "anchor_pts": anchor_pts},
+	}
+
+func _end_game(victory: bool, win_mode: String) -> void:
 	set_process(false)
-	var hud: Node = get_node("../HUD")
-	if hud:
-		var msg: String = "Victory: Survived" if victory else "Defeat: Queen lost"
-		hud.call("show_end", msg)
+	var hud: Node = get_node_or_null("../HUD")
+	if hud and hud.has_method("show_end_screen"):
+		hud.call("show_end_screen", get_run_summary(victory, win_mode))
+	elif hud:
+		var msg: String = "Victory" if victory else "Defeat: Queen lost"
+		if hud.has_method("show_end"):
+			hud.call("show_end", msg)
 
 func get_hover_object_stats(hex: Vector2i) -> String:
 	# Return a concise description for the nearest object/unit to the hex center

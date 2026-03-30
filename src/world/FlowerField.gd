@@ -28,12 +28,28 @@ func harvest(nectar_req: float, pollen_req: float) -> Dictionary:
 	return {"nectar": taken_n, "pollen": taken_p}
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 8.0, Color(1.0, 0.8, 0.2))
-	draw_circle(Vector2(0, 0), 5.5, Color(1.0, 0.55, 0.1, 0.8))
+	draw_circle(Vector2.ZERO, 9.0, Color(1.0, 0.8, 0.2))
+	draw_circle(Vector2(0, 0), 5.5, Color(1.0, 0.55, 0.1, 0.9))
+	# Petal spokes to make flowers stand out
+	for i in 6:
+		var ang := TAU * float(i) / 6.0
+		draw_line(Vector2.ZERO, Vector2(cos(ang), sin(ang)) * 11.0, Color(1.0, 0.9, 0.4, 0.9), 2.0)
 
 func get_hover_stats() -> String:
-	return "Flower — N %.0f/%.0f, P %.0f/%.0f" % [nectar, nectar_max, pollen, pollen_max]
+	# Count nearby workers heading to this flower
+	var world := get_node("../..") if has_node("../..") else null
+	var incoming: int = 0
+	if world and world.has_node("ApisFaction"):
+		var apis := world.get_node("ApisFaction")
+		for child in apis.get_children():
+			if child.has_method("get") and child.has_method("_state_name"):
+				# Avoid calling _state_name for non-workers; check for target_flower
+				if child.has_variable("target_flower") and child.get("target_flower") == self:
+					incoming += 1
+	return "Flower — N %.0f/%.0f, P %.0f/%.0f | Workers en route: %d" % [nectar, nectar_max, pollen, pollen_max, incoming]
 
 func _ready() -> void:
 	set_process(true)
 	queue_redraw()
+	z_index = -20
+	z_as_relative = false
