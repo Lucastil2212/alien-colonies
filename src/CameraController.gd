@@ -32,6 +32,7 @@ func _process(delta: float) -> void:
 	zoom.y = clamp(zoom.y, min_zoom, max_zoom)
 
 func _ensure_input_actions() -> void:
+	InputPersistence.load_from_disk()
 	var defs := [
 		{"name": "cam_left", "keys": [Key.KEY_A, Key.KEY_LEFT]},
 		{"name": "cam_right", "keys": [Key.KEY_D, Key.KEY_RIGHT]},
@@ -44,15 +45,17 @@ func _ensure_input_actions() -> void:
 		var action_name: String = d["name"]
 		if not InputMap.has_action(action_name):
 			InputMap.add_action(action_name)
-		for k in d["keys"]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = k
-			InputMap.action_add_event(action_name, ev)
+		if InputMap.action_get_events(action_name).is_empty():
+			for k in d["keys"]:
+				var ev := InputEventKey.new()
+				ev.physical_keycode = k
+				InputMap.action_add_event(action_name, ev)
 
 	# Waggle placement action (R)
 	var route_action := "place_route"
 	if not InputMap.has_action(route_action):
 		InputMap.add_action(route_action)
+	if InputMap.action_get_events(route_action).is_empty():
 		var evr := InputEventKey.new()
 		evr.physical_keycode = Key.KEY_R
 		InputMap.action_add_event(route_action, evr)
@@ -61,6 +64,7 @@ func _ensure_input_actions() -> void:
 	var heat_action := "toggle_heatmap"
 	if not InputMap.has_action(heat_action):
 		InputMap.add_action(heat_action)
+	if InputMap.action_get_events(heat_action).is_empty():
 		var evh := InputEventKey.new()
 		evh.physical_keycode = Key.KEY_H
 		InputMap.action_add_event(heat_action, evh)

@@ -1,7 +1,8 @@
-[gd_scene format=3 load_steps=3]
+[gd_scene format=3 load_steps=4]
 
 [ext_resource type="Script" path="res://src/ui/Hud.gd" id=1]
 [ext_resource type="Theme" path="res://scenes/ui/hud_theme.tres" id=2]
+[ext_resource type="Script" path="res://src/ui/SettingsRemapPanel.gd" id=3]
 
 [node name="HUD" type="CanvasLayer"]
 layer = 10
@@ -32,8 +33,17 @@ layout_mode = 2
 text = "Colony"
 theme_override_font_sizes/font_size = 16
 
-[node name="Honey" type="Label" parent="MainDock/Scroll/VBox"]
+[node name="HoneyRow" type="HBoxContainer" parent="MainDock/Scroll/VBox"]
 layout_mode = 2
+
+[node name="GlossHoney" type="Button" parent="MainDock/Scroll/VBox/HoneyRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+text = "?"
+
+[node name="Honey" type="Label" parent="MainDock/Scroll/VBox/HoneyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 text = "Honey: 0"
 theme_override_colors/font_color = Color(0.95, 0.92, 0.8, 1)
 
@@ -44,8 +54,17 @@ value = 0.0
 show_percentage = false
 custom_minimum_size = Vector2(0, 14)
 
-[node name="Brood" type="Label" parent="MainDock/Scroll/VBox"]
+[node name="BroodRow" type="HBoxContainer" parent="MainDock/Scroll/VBox"]
 layout_mode = 2
+
+[node name="GlossBrood" type="Button" parent="MainDock/Scroll/VBox/BroodRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+text = "?"
+
+[node name="Brood" type="Label" parent="MainDock/Scroll/VBox/BroodRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 text = "Brood: 0"
 theme_override_colors/font_color = Color(0.92, 0.95, 0.85, 1)
 
@@ -64,6 +83,11 @@ theme_override_colors/font_color = Color(1, 0.65, 0.55, 1)
 
 [node name="ScoreRow" type="HBoxContainer" parent="MainDock/Scroll/VBox"]
 layout_mode = 2
+
+[node name="GlossScore" type="Button" parent="MainDock/Scroll/VBox/ScoreRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+text = "?"
 
 [node name="Score" type="Label" parent="MainDock/Scroll/VBox/ScoreRow"]
 layout_mode = 2
@@ -183,17 +207,89 @@ layout_mode = 2
 tooltip_text = "Reload the same seed — good after defeat or to practice."
 text = "Restart"
 
-[node name="Help" type="Button" parent="MainDock/Scroll/VBox"]
+[node name="BottomBtnRow" type="HBoxContainer" parent="MainDock/Scroll/VBox"]
 layout_mode = 2
+
+[node name="Help" type="Button" parent="MainDock/Scroll/VBox/BottomBtnRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 tooltip_text = "Full controls, glossary, and goals in one place (you can keep playing with this open)."
 text = "How to play"
 
+[node name="SettingsBtn" type="Button" parent="MainDock/Scroll/VBox/BottomBtnRow"]
+layout_mode = 2
+text = "Keys…"
+
+[node name="CoachPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.72
+anchor_right = 0.5
+anchor_bottom = 0.72
+offset_left = -220.0
+offset_top = -110.0
+offset_right = 220.0
+offset_bottom = 110.0
+grow_horizontal = 2
+
+[node name="CoachVBox" type="VBoxContainer" parent="CoachPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CoachTitle" type="Label" parent="CoachPanel/CoachVBox"]
+layout_mode = 2
+text = "Quick tour"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 16
+
+[node name="CoachBody" type="RichTextLabel" parent="CoachPanel/CoachVBox"]
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+custom_minimum_size = Vector2(400, 0)
+
+[node name="CoachBtns" type="HBoxContainer" parent="CoachPanel/CoachVBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="CoachSkip" type="Button" parent="CoachPanel/CoachVBox/CoachBtns"]
+layout_mode = 2
+text = "Skip tour"
+
+[node name="CoachNext" type="Button" parent="CoachPanel/CoachVBox/CoachBtns"]
+layout_mode = 2
+text = "Next"
+
+[node name="GlossaryDialog" type="AcceptDialog" parent="."]
+title = "Tip"
+size = Vector2i(480, 220)
+
+[node name="RemapPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -200.0
+offset_right = 240.0
+offset_bottom = 200.0
+script = ExtResource(3)
+
 [node name="Toast" type="Label" parent="."]
-layout_mode = 0
-offset_left = 420.0
-offset_top = 16.0
-offset_right = 860.0
-offset_bottom = 48.0
+layout_mode = 1
+anchors_preset = 10
+anchor_left = 0.22
+anchor_top = 0.0
+anchor_right = 0.78
+anchor_bottom = 0.0
+offset_top = 10.0
+offset_bottom = 42.0
+grow_horizontal = 2
 theme_override_colors/font_color = Color(1, 0.95, 0.65, 1)
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -349,3 +445,6 @@ text = "Close"
 
 [node name="MilestonePlayer" type="AudioStreamPlayer" parent="."]
 volume_db = -8.0
+
+[node name="UiTickPlayer" type="AudioStreamPlayer" parent="."]
+volume_db = -12.0

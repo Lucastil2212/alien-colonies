@@ -32,10 +32,14 @@ Reach the [b]Colony Score[/b] shown at the top of the sidebar (honey + brood poi
 • [b]Resin[/b] — slowly clears spores nearby.
 """
 
+@onready var main_dock: PanelContainer = $MainDock
 @onready var main_scroll: ScrollContainer = $MainDock/Scroll
-@onready var honey_label: Label = $MainDock/Scroll/VBox/Honey
+@onready var honey_label: Label = $MainDock/Scroll/VBox/HoneyRow/Honey
 @onready var honey_bar: ProgressBar = $MainDock/Scroll/VBox/HoneyBar
-@onready var brood_label: Label = $MainDock/Scroll/VBox/Brood
+@onready var brood_label: Label = $MainDock/Scroll/VBox/BroodRow/Brood
+@onready var gloss_honey_btn: Button = $MainDock/Scroll/VBox/HoneyRow/GlossHoney
+@onready var gloss_brood_btn: Button = $MainDock/Scroll/VBox/BroodRow/GlossBrood
+@onready var gloss_score_btn: Button = $MainDock/Scroll/VBox/ScoreRow/GlossScore
 @onready var time_label: Label = $MainDock/Scroll/VBox/Time
 @onready var heatmap_label: Label = $MainDock/Scroll/VBox/Heatmap
 @onready var threat_label: Label = $MainDock/Scroll/VBox/Threat
@@ -46,7 +50,8 @@ var upkeep_label: Label
 @onready var seed_edit: LineEdit = $MainDock/Scroll/VBox/SeedHBox/SeedEdit
 @onready var new_seed_btn: Button = $MainDock/Scroll/VBox/SeedHBox/NewSeed
 @onready var restart_seed_btn: Button = $MainDock/Scroll/VBox/SeedHBox/RestartSeed
-@onready var help_btn: Button = $MainDock/Scroll/VBox/Help
+@onready var help_btn: Button = $MainDock/Scroll/VBox/BottomBtnRow/Help
+@onready var settings_btn: Button = $MainDock/Scroll/VBox/BottomBtnRow/SettingsBtn
 @onready var help_panel: PanelContainer = $HelpPanel
 @onready var help_body: RichTextLabel = $HelpPanel/VBox/HelpScroll/Body
 @onready var help_close_btn: Button = $HelpPanel/VBox/Buttons/Close
@@ -78,6 +83,15 @@ var upkeep_label: Label
 @onready var end_close_btn: Button = $EndGamePanel/EndVBox/EndButtons/CloseEndBtn
 
 @onready var milestone_player: AudioStreamPlayer = $MilestonePlayer
+@onready var ui_tick_player: AudioStreamPlayer = $UiTickPlayer
+
+@onready var coach_panel: PanelContainer = $CoachPanel
+@onready var coach_body: RichTextLabel = $CoachPanel/CoachVBox/CoachBody
+@onready var coach_skip_btn: Button = $CoachPanel/CoachVBox/CoachBtns/CoachSkip
+@onready var coach_next_btn: Button = $CoachPanel/CoachVBox/CoachBtns/CoachNext
+
+@onready var glossary_dialog: AcceptDialog = $GlossaryDialog
+@onready var remap_panel: PanelContainer = $RemapPanel
 
 var _world: Node = null
 var _pending_seed: int = -1
@@ -95,13 +109,16 @@ var _obj_heatmap_done: bool = false
 var _tip_elapsed: float = 0.0
 var _tip_index: int = 0
 
+var _coach_step: int = 0
+var _coach_finished: bool = false
+var _audio_ui_enabled: bool = true
+
 
 func _ready() -> void:
 	set_process(true)
 	cap_label = get_node_or_null("MainDock/Scroll/VBox/Cap") as Label
 	upkeep_label = get_node_or_null("MainDock/Scroll/VBox/Upkeep") as Label
-	if help_body:
-		help_body.text = HELP_BB
+	_reload_help_from_strings()
 	if _pending_seed != -1 and seed_edit:
 		seed_edit.text = str(_pending_seed)
 		_pending_seed = -1
@@ -127,15 +144,65 @@ func _ready() -> void:
 	toast.visible = false
 
 	_apply_term_tooltips()
-	get_viewport().size_changed.connect(_update_sidebar_height)
-	call_deferred("_update_sidebar_height")
+	gloss_honey_btn.pressed.connect(_show_glossary.bind("glossary_honey"))
+	gloss_brood_btn.pressed.connect(_show_glossary.bind("glossary_brood"))
+	gloss_score_btn.pressed.connect(_show_glossary.bind("glossary_score"))
+	settings_btn.pressed.connect(_open_settings)
+	if remap_panel:
+		remap_panel.panel_closed.connect(_on_remap_closed)
+	coach_skip_btn.pressed.connect(_coach_skip)
+	coach_next_btn.pressed.connect(_coach_next)
+	coach_panel.visible = false
+	glossary_dialog.confirmed.connect(_play_ui_tick)
+	get_viewport().size_changed.connect(_update_responsive_layout)
+	call_deferred("_update_responsive_layout")
+	_ensure_sfx_streams()
 
 
-func _update_sidebar_height() -> void:
-	if main_scroll == null:
+func _ensure_sfx_streams() -> void:
+	var path := "res://assets/sfx/ui_tick.wav"
+	if not ResourceLoader.exists(path):
 		return
-	var h: float = get_viewport().get_visible_rect().size.y - 24.0
-	main_scroll.custom_minimum_size.y = clamp(h, 220.0, 900.0)
+	var sfx: Resource = load(path)
+	if sfx and milestone_player:
+		milestone_player.stream = sfx as AudioStream
+	if sfx and ui_tick_player:
+		ui_tick_player.stream = sfx as AudioStream
+
+
+func _reload_help_from_strings() -> void:
+	if help_body == null:
+		return
+	var hb: String = TutorialStrings.help_bb_default()
+	help_body.text = hb if hb.length() > 0 else HELP_BB
+
+
+func _update_responsive_layout() -> void:
+	var vp: Rect2 = get_viewport().get_visible_rect()
+	var margin: float = 12.0
+	var sidebar_w: float = clamp(vp.size.x * 0.34, 280.0, 440.0)
+	if main_dock:
+		main_dock.offset_left = margin
+		main_dock.offset_top = margin
+		main_dock.offset_right = margin + sidebar_w
+		main_dock.offset_bottom = vp.size.y - margin
+	if main_scroll:
+		main_scroll.custom_minimum_size.y = maxf(200.0, vp.size.y - margin * 2.0)
+	var hp := help_panel as Control
+	if hp:
+		hp.set_deferred("offset_left", vp.size.x * 0.06)
+		hp.set_deferred("offset_top", vp.size.y * 0.05)
+		hp.set_deferred("offset_right", vp.size.x * 0.94)
+		hp.set_deferred("offset_bottom", vp.size.y * 0.92)
+
+
+func _show_glossary(key: String) -> void:
+	var txt: String = TutorialStrings.get_string(key, "")
+	if txt.is_empty():
+		return
+	glossary_dialog.dialog_text = txt
+	glossary_dialog.popup_centered()
+	_play_ui_tick()
 
 
 func _apply_term_tooltips() -> void:
@@ -178,6 +245,7 @@ func on_world_restarted(world: Node) -> void:
 	if seed_edit and world:
 		seed_edit.text = str(world.get("world_seed"))
 	_tip_elapsed = 0.0
+	_coach_finish()
 
 
 func _connect_world_signals(world: Node) -> void:
@@ -187,6 +255,8 @@ func _connect_world_signals(world: Node) -> void:
 		world.waggle_corridor_placed.connect(_on_waggle_placed)
 	if not world.heatmap_used.is_connected(_on_heatmap_used):
 		world.heatmap_used.connect(_on_heatmap_used)
+	if not world.structure_placed.is_connected(_on_structure_placed):
+		world.structure_placed.connect(_on_structure_placed)
 
 
 func _refresh_build_costs() -> void:
@@ -199,6 +269,89 @@ func _refresh_build_costs() -> void:
 	build_costs_line.text = "Comb %.0f · Storage %.0f · Resin %.0f honey" % [c, s, r]
 
 
+func _open_settings() -> void:
+	if remap_panel:
+		if remap_panel.has_method("refresh_buttons"):
+			remap_panel.call("refresh_buttons")
+		remap_panel.show()
+		_play_ui_tick()
+
+
+func _on_remap_closed() -> void:
+	_play_ui_tick()
+
+
+func _play_ui_tick() -> void:
+	if not _audio_ui_enabled or ui_tick_player == null:
+		return
+	ui_tick_player.play()
+
+
+func _play_milestone_ping() -> void:
+	if milestone_player and milestone_player.stream:
+		milestone_player.play()
+	elif ui_tick_player:
+		_play_ui_tick()
+
+
+func _coach_start() -> void:
+	_coach_finished = false
+	_coach_step = 0
+	coach_panel.visible = true
+	coach_skip_btn.text = TutorialStrings.get_string("coach_skip", "Skip tour")
+	coach_next_btn.text = TutorialStrings.get_string("coach_next", "Next")
+	_coach_refresh_body()
+	_play_ui_tick()
+
+
+func _coach_refresh_body() -> void:
+	var key := "coach_%d" % _coach_step
+	var txt := TutorialStrings.get_string(key, "")
+	if txt.is_empty():
+		_coach_finish()
+		return
+	coach_body.text = txt
+
+
+func _coach_next() -> void:
+	_coach_step += 1
+	if _coach_step > 3:
+		_coach_finish()
+	else:
+		_coach_refresh_body()
+	_play_ui_tick()
+
+
+func _coach_skip() -> void:
+	_coach_finish()
+	_play_ui_tick()
+
+
+func _coach_finish() -> void:
+	coach_panel.visible = false
+	_coach_finished = true
+
+
+func _on_structure_placed(kind: String) -> void:
+	if _coach_finished or not coach_panel.visible:
+		return
+	if _coach_step == 1 and str(kind) == "comb":
+		_coach_step = 2
+		_coach_refresh_body()
+
+
+func _coach_try_autoadvance() -> void:
+	if _coach_finished or not coach_panel.visible or not _world:
+		return
+	var rs: Node = _world.get_node_or_null("ResourceSystem")
+	if rs == null:
+		return
+	var honey: float = float(rs.get("honey"))
+	if _coach_step == 0 and honey >= 4.0:
+		_coach_step = 1
+		_coach_refresh_body()
+
+
 func _on_run_start_pressed() -> void:
 	if not _world:
 		return
@@ -209,6 +362,8 @@ func _on_run_start_pressed() -> void:
 	_update_run_start_goal()
 	set_score(0, int(_world.call("get_effective_score_target")))
 	show_toast("Use build buttons on the right. Hover stats here for glossary tooltips.")
+	call_deferred("_coach_start")
+	settings_btn.text = TutorialStrings.get_string("settings_open", "Keys…")
 
 
 func _update_run_start_goal() -> void:
@@ -248,6 +403,9 @@ func _on_colony_anchor_claimed(_n: int, _delta: int) -> void:
 
 
 func _on_waggle_placed() -> void:
+	if coach_panel.visible and not _coach_finished and _coach_step == 2:
+		_coach_step = 3
+		_coach_refresh_body()
 	if _obj_waggle_done:
 		return
 	_obj_waggle_done = true
@@ -257,6 +415,8 @@ func _on_waggle_placed() -> void:
 
 
 func _on_heatmap_used() -> void:
+	if coach_panel.visible and not _coach_finished and _coach_step >= 3:
+		_coach_finish()
 	if _obj_heatmap_done:
 		return
 	_obj_heatmap_done = true
@@ -275,6 +435,7 @@ func _process(delta: float) -> void:
 	var pretty: String = _build_mode_pretty(bm)
 	build_mode_line.text = "[b]Build mode:[/b] %s" % pretty
 	_rotate_context_tip(delta)
+	_coach_try_autoadvance()
 
 
 func _build_mode_pretty(m: String) -> String:
@@ -388,11 +549,6 @@ func show_toast(msg: String) -> void:
 	toast.text = msg
 	toast.visible = true
 	toast_timer.start()
-
-
-func _play_milestone_ping() -> void:
-	if milestone_player.stream:
-		milestone_player.play()
 
 
 func on_hover_info_changed(bbcode: String) -> void:

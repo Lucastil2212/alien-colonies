@@ -3,6 +3,7 @@ extends Node2D
 signal colony_anchor_claimed(total: int, delta: int)
 signal waggle_corridor_placed()
 signal heatmap_used()
+signal structure_placed(kind: String)
 
 @export var world_seed: int = 12345
 
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_ensure_vector_field()
 	_setup_build()
 	_ensure_mycelium()
+	_ensure_callouts()
 	call_deferred("_connect_hud")
 
 func _generate() -> void:
@@ -121,6 +123,34 @@ func get_spore_threat_near_home() -> float:
 				if field.has(h):
 					peak = max(peak, float(field[h]))
 	return peak
+
+func has_unclaimed_anchor() -> bool:
+	if map_data == null:
+		return false
+	for a in map_data.anchors:
+		if not bool(claimed_anchors.get(a, false)):
+			return true
+	return false
+
+func get_first_unclaimed_anchor_world() -> Vector2:
+	if map_data == null or hex_map == null:
+		return Vector2.ZERO
+	for a in map_data.anchors:
+		if not bool(claimed_anchors.get(a, false)):
+			return hex_map.call("hex_to_world", a) as Vector2
+	return Vector2.ZERO
+
+func _ensure_callouts() -> void:
+	var existing: Node = get_node_or_null("CalloutLayer")
+	if existing:
+		existing.set("world_ref", self)
+		return
+	var cl := Node2D.new()
+	cl.name = "CalloutLayer"
+	cl.set_script(load("res://src/world/CalloutLayer.gd"))
+	add_child(cl)
+	cl.set("world_ref", self)
+	cl.z_index = 80
 
 func _update_hexmap_visuals() -> void:
 	if not hex_map:
@@ -226,15 +256,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Input.is_key_pressed(Key.KEY_B):
 			if build_system.call("place_comb", h):
 				build_history.append({"type": "comb", "hex": h})
+				emit_signal("structure_placed", "comb")
 				return
 		# Palette-driven builds
 		match build_mode:
+			"comb":
+				if build_system.call("place_comb", h):
+					build_history.append({"type": "comb", "hex": h})
+					emit_signal("structure_placed", "comb")
 			"storage":
 				if build_system.call("place_storage", h):
 					build_history.append({"type": "storage", "hex": h})
+					emit_signal("structure_placed", "storage")
 			"resin":
 				if build_system.call("place_resin", h):
 					build_history.append({"type": "resin", "hex": h})
+					emit_signal("structure_placed", "resin")
 
 func _spawn_apis() -> void:
 	if not apis:

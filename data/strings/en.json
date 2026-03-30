@@ -1,0 +1,16 @@
+{
+  "help_bb": "[b]Goal[/b]\nReach the [b]Colony Score[/b] shown in the sidebar (honey + brood + claimed anchors). Lose if the [b]Queen[/b] dies.\n\n[b]Resources[/b]\n• [b]Honey[/b] — currency from flowers; spend on buildings and waggle upkeep.\n• [b]Brood[/b] — adds to score.\n• [b]Cap[/b] — max honey; storage and closed rings raise it.\n• [b]Waggle upkeep[/b] — honey per minute for air corridors.\n\n[b]Controls[/b]\n• Camera: WASD/arrows · Zoom: Q/E\n• [b]H[/b] — heatmaps\n• [b]R[/b] + right-click — waggle\n• [b]B[/b] + click — quick comb\n• [b]Build[/b] — right-side panel\n\n[b]Loop[/b]\nWorkers forage → build comb → waggles for speed → claim anchors → watch spores ([b]H[/b]).\n\n[b]Placement[/b]\nFirst comb on an anchor; later comb touches comb.\n\n[b]Build[/b]\nStorage = cap. Resin = clear spores.",
+  "glossary_honey": "Honey is currency. Workers collect it at red flower anchors. Spend it on comb, storage, resin, and on keeping waggle corridors active (upkeep).",
+  "glossary_brood": "Brood measures colony growth. It adds points to your Colony score alongside honey and anchors.",
+  "glossary_score": "Colony score = weighted honey + weighted brood + a large bonus per claimed anchor. Reach the target number to win.",
+  "coach_skip": "Skip tour",
+  "coach_next": "Next",
+  "coach_0": "[b]Step 1 — Watch workers[/b]\nYour workers fly to [b]red flowers[/b] and bring back honey. Let the [b]Honey[/b] number rise before spending.",
+  "coach_1": "[b]Step 2 — First comb[/b]\nClick [b]Comb[/b] on the [b]right[/b]. Place on a hex [b]next to a red anchor[/b]. Later comb must touch existing comb.",
+  "coach_2": "[b]Step 3 — Waggle corridor[/b]\nPress [b]R[/b], move the mouse, [b]right-click[/b] to finish. Workers move faster on the lane; honey pays [b]upkeep[/b] over time.",
+  "coach_3": "[b]Step 4 — See danger[/b]\nPress [b]H[/b] until the [b]spore[/b] overlay shows brown/red pressure. Build [b]resin[/b] or route around hot tiles.",
+  "settings_title": "Controls",
+  "settings_hint": "Click a key bind, then press a new key. Saves automatically.",
+  "settings_close": "Done",
+  "settings_open": "Keys…"
+}
