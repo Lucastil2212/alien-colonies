@@ -30,6 +30,8 @@ func spawn_initial() -> void:
 			w.set("resource_system", resource_system)
 			w.set("world_node", world_node)
 			add_child(w)
+			# Stagger initial target selection to reduce overlap
+			await get_tree().process_frame
 	if guard_scene:
 		var g = guard_scene.instantiate()
 		g.position = home_pos + Vector2(32, 0)

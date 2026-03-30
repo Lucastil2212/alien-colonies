@@ -15,6 +15,8 @@ func _ready() -> void:
 	HexUtil = load("res://src/core/Hex.gd")
 	hp = max_hp
 	set_process(true)
+	z_index = 220
+	z_as_relative = false
 
 func _process(delta: float) -> void:
 	angle += delta

@@ -8,6 +8,9 @@ func _draw() -> void:
 
 func _ready() -> void:
 	queue_redraw()
+	# Slightly above map but below units
+	z_index = -50
+	z_as_relative = false
 
 func get_hover_stats() -> String:
 	return "Comb Tile"

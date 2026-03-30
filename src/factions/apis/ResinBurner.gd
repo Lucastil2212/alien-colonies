@@ -13,6 +13,8 @@ func _process(delta: float) -> void:
 
 func _ready() -> void:
     set_process(true)
+    z_index = 10
+    z_as_relative = false
 
 func _draw() -> void:
     var rpx := float(radius) * 20.0

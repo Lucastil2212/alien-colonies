@@ -27,6 +27,9 @@ func _ready() -> void:
 	HexUtil = load("res://src/core/Hex.gd")
 	hp = max_hp
 	set_process(true)
+	# Draw intent lines above most elements
+	z_index = 200
+	z_as_relative = false
 
 func _process(delta: float) -> void:
 	match state:
@@ -42,7 +45,7 @@ func _process(delta: float) -> void:
 				if global_position.distance_to(target_flower.global_position) < 8.0:
 					state = State.HARVEST
 		State.HARVEST:
-			if not target_flower or not is_instance_valid(target_flower):
+			if not target_flower or not is_instance_valid(target_flower) or not target_flower.has_method("harvest"):
 				state = State.RETURN
 			else:
 				var req_n: float = max(0.0, carry_cap_nectar - carried_nectar)
@@ -90,23 +93,26 @@ func _move_towards(goal: Vector2, delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	# Visualize intent: draw arrow to flower or home when moving
-	var col := Color(1.0, 0.9, 0.2, 0.8)
-	match state:
-		State.TO_FLOWER:
-			if target_flower and is_instance_valid(target_flower):
-				var to := to_local(target_flower.global_position)
-				draw_line(Vector2.ZERO, to, col, 2.0)
-				var dir := (to - Vector2.ZERO).normalized()
-				var head := to
-				draw_polygon(PackedVector2Array([head, head + dir.rotated(-0.8) * 6.0, head + dir.rotated(0.8) * 6.0]), [col])
-		State.RETURN:
-			if home_pos:
-				var to2 := to_local(home_pos)
-				draw_line(Vector2.ZERO, to2, Color(0.7, 1.0, 0.7, 0.8), 2.0)
-				var dir2 := (to2 - Vector2.ZERO).normalized()
-				var head2 := to2
-				draw_polygon(PackedVector2Array([head2, head2 + dir2.rotated(-0.8) * 6.0, head2 + dir2.rotated(0.8) * 6.0]), [Color(0.7, 1.0, 0.7, 0.8)])
+	# Visualize intent prominently: always show active destination
+	var to_vec: Vector2 = Vector2.ZERO
+	var show: bool = false
+	# Color by cargo fullness: green empty -> yellow mid -> orange full
+	var cargo_ratio: float = 0.0
+	cargo_ratio = max(carried_nectar / max(1.0, carry_cap_nectar), carried_pollen / max(1.0, carry_cap_pollen))
+	var col: Color = Color(lerpf(0.3, 1.0, cargo_ratio), lerpf(1.0, 0.7, cargo_ratio), lerpf(0.3, 0.2, cargo_ratio), 0.95)
+	if state == State.TO_FLOWER or state == State.HARVEST:
+		if target_flower and is_instance_valid(target_flower):
+			to_vec = to_local(target_flower.global_position)
+			show = true
+	elif state == State.RETURN or state == State.IDLE:
+		to_vec = to_local(home_pos)
+		col = Color(0.65, 1.0, 0.65, 0.95) # to home
+		show = true
+	if show:
+		draw_line(Vector2.ZERO, to_vec, col, 3.0)
+		var dir := (to_vec - Vector2.ZERO).normalized()
+		var head := to_vec
+		draw_polygon(PackedVector2Array([head, head + dir.rotated(-0.8) * 8.0, head + dir.rotated(0.8) * 8.0]), [col])
 
 func _state_name() -> String:
 	match state:
@@ -128,6 +134,8 @@ func _select_flower() -> void:
 	var best: Node2D = null
 	var best_d := 1e9
 	for f in flowers:
+		if not f.has_method("harvest"):
+			continue
 		var d := global_position.distance_to(f.global_position)
 		if d < best_d:
 			best_d = d

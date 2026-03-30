@@ -11,6 +11,9 @@ func _ready() -> void:
     HexUtil = load("res://src/core/Hex.gd")
     hp = max_hp
     set_process(true)
+    # Make queen stand out
+    z_index = 250
+    z_as_relative = false
 
 func _process(delta: float) -> void:
     if mycelium and world_node:
@@ -20,6 +23,11 @@ func _process(delta: float) -> void:
         var h: Vector2i = HexUtil.axial_round(af.x, af.y)
         if spore_field.has(h):
             apply_damage(spore_dot_per_sec * delta)
+
+func _draw() -> void:
+    # Crown marker
+    draw_circle(Vector2.ZERO, 10.0, Color(1.0, 0.85, 0.2, 0.95))
+    draw_circle(Vector2.ZERO, 6.0, Color(0.9, 0.6, 0.1, 0.95))
 
 func apply_damage(d: float) -> void:
     hp = max(0.0, hp - d)
